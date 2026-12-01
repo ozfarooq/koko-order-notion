@@ -52,6 +52,7 @@ function OrderCard({ order, onOpen }) {
           <span className="text-xs font-bold tabular-nums text-accent">{order.orderNumber}</span>
         </div>
         {first && <p className="line-clamp-2 text-sm font-semibold leading-tight text-ink">{first.product}</p>}
+        {order.customer && <p className="mt-0.5 truncate text-xs text-muted">{order.customer}</p>}
         <div className="mt-2 flex items-center justify-between gap-2">
           {first?.size ? <span className="rounded-md bg-subtle2 px-2 py-0.5 text-[11px] font-semibold text-ink-soft">{first.size}</span> : <span />}
           {order.deliveryDate && <span className="flex items-center gap-1 text-[11px] text-faint"><Calendar size={11} />{fmt(order.deliveryDate)}</span>}
