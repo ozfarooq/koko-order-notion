@@ -75,7 +75,7 @@ function OrderPopup({ order, onClose }) {
     <Modal open onClose={onClose} size="lg" title={order.orderNumber} subtitle={order.customer}>
       <div className="grid gap-0 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="bg-subtle/50 p-4">
-          <OutfitImage src={item?.image} alt={item?.product || 'Outfit'} className="aspect-[4/5] w-full rounded-xl" />
+          <OutfitImage src={item?.image} alt={item?.product || 'Outfit'} className="aspect-[4/5] max-h-[42dvh] w-full rounded-xl sm:max-h-none" />
           {order.items.length > 1 && (
             <div className="mt-3 flex gap-2 overflow-x-auto">
               {order.items.map((it, i) => (
