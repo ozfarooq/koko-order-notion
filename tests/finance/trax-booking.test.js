@@ -32,7 +32,7 @@ globalThis.fetch = async (url, init = {}) => {
   const body = init.body ? JSON.parse(init.body) : Object.fromEntries(u.searchParams)
   sent.push({ path: u.pathname, body, auth: init.headers?.Authorization })
   switch (u.pathname) {
-    case '/api/cities': return json({ status: 0, cities: [{ id: 223, name: 'Lahore', delivery: { Regular: ['Rush', 'Saver Plus', 'Swift'] } }, { id: 202, name: 'Karachi', delivery: { Regular: ['Rush', 'Saver Plus'] } }, { id: 101, name: 'Abbottabad', delivery: { Regular: ['Rush'] } }] })
+    case '/api/cities': return json({ status: 0, cities: [{ id: 223, name: 'Lahore', delivery: { Regular: ['Rush', 'Saver Plus', 'Swift'] } }, { id: 202, name: 'Karachi', delivery: { Regular: ['Rush', 'Saver Plus'] } }, { id: 101, name: 'Abbottabad', delivery: { Regular: ['Saver Plus'] } }] })
     case '/api/pickup_addresses': return json({ status: 0, pickup_addresses: [{ id: 468603, person_of_contact: 'Studio', phone_number: '03000000000', email_address: 'studio@example.test', address: 'Test plaza', status: 1, city: { id: 223, name: 'Lahore' } }] })
     case '/api/charges_calculate': return json({ status: 0, information: { charges: { total_charges: 300, gst: 48, net_payable: 1000 }, chargeable_weight: 1 } })
     case '/api/shipment/book': {
@@ -77,25 +77,44 @@ test('helpers: phone, city, problems', () => {
   assert.match(p.join(' '), /No delivery address.*not a Pakistani mobile.*choose the Trax city/)
 })
 
+test('airway bill address and description read the way couriers expect', () => {
+  const f = trax.formatAddress
+  // Made-up addresses in the shapes customers type
+  assert.equal(f('House 99 street 88 f7/2 islamabad, House', 'Islamabad'), 'House # 99, Street # 88, F-7/2, Islamabad')
+  assert.equal(f('House # 7Z, Sample Villa, Test Road, Cantt Sialkot', 'Sialkot'), 'House # 7Z, Sample Villa, Test Road, Cantt, Sialkot')
+  assert.equal(f('h no 900 st 98 dha phase 9 lahore', 'Lahore'), 'House # 900, Street # 98, DHA Phase 9, Lahore')
+  assert.equal(f('77-qx example arcade, sample market, gulberg 9 lahore.', 'Lahore'), '77-QX Example Arcade, Sample Market, Gulberg 9, Lahore')
+  assert.equal(f('house#901 street#97 g-13/4', 'Islamabad'), 'House # 901, Street # 97, G-13/4, Islamabad')
+  assert.equal(f('BAHRIA TOWN PHASE 9, RAWALPINDI', 'Rawalpindi'), 'Bahria Town Phase 9, Rawalpindi')
+  assert.equal(f('Test Person House no.999, Street 99, E-9/9 Islamabad Pakistan +92 300 0000000', 'Islamabad'), 'Test Person, House # 999, Street # 99, E-9/9, Islamabad')
+  assert.equal(f('99/9 Main Khayaban e Example\nBetween 31st and 32nd LANE\nPhase 9 DHA KARACHI\nContact 0300 0000001', 'Karachi'), '99/9 Main Khayaban-e-Example, Between 31st and 32nd Lane, Phase 9 DHA, Karachi')
+  assert.equal(f('Sample Name\nFlat no: Z9/Q, Askari 99, Test Town\nRawalpindi\nPakistan', 'Rawalpindi'), 'Sample Name, Flat # Z9/Q, Askari 99, Test Town, Rawalpindi')
+  assert.equal(f('999 Z, Example Housing Society Phase 9, Near Wapda Town, Lahore Punjab 99999', 'Lahore'), '999 Z, Example Housing Society Phase 9, Near WAPDA Town, Lahore')
+  assert.equal(trax.description({ orderNumber: 'SO-999999', shopifyOrderNumber: '#9999', items: [{ product: 'TEST GOWN', size: 'M', quantity: 1 }, { product: 'TEST SET', size: 'Custom', quantity: 2 }] }),
+    'SO-999999 | Shopify #9999 | TEST GOWN Size Medium Qty 1, TEST SET Size Custom Qty 2')
+})
+
 test('booking body: COD for the balance due, the spreadsheet defaults, the studio email when the customer has none', async () => {
   const preview = await trax.preview(cod.id)
   assert.deepEqual(preview.problems, [])
   assert.equal(preview.draft.cityId, 202)
   assert.equal(preview.draft.amount, 15000)
   assert.equal(preview.quote.total, 348)
-  assert.deepEqual(preview.modes.map((m) => m.name), ['Rush', 'Saver Plus'])
   const r = await trax.book(cod.id, { weight: 1.5 }, owner)
   const b = sent.findLast((x) => x.path === '/api/shipment/book').body
   assert.equal(sent.findLast((x) => x.path === '/api/shipment/book').auth, 'test-key')
   assert.equal(b.order_id, cod.orderNumber)
   assert.equal(b.consignee_city_id, 202)
   assert.equal(b.consignee_phone_number_1, '03001234567')
-  assert.equal(b.consignee_address, 'House 1, Street 2')
+  assert.equal(b.consignee_address, 'House # 1, Street # 2, Karachi')
+  assert.equal(b.special_instructions, 'Call before delivery')
+  assert.equal(b.item_price, 20000); assert.equal(b.pieces_quantity, 1)
   assert.equal(b.consignee_email_address, 'studio@example.test')
   assert.equal(b.amount, 15000); assert.equal(b.payment_mode_id, 1); assert.equal(b.charges_mode_id, 4)
   assert.equal(b.pickup_address_id, 468603); assert.equal(b.item_product_type_id, 1); assert.equal(b.information_display, 1)
+  assert.equal(b.shipping_mode_id, 1)
   assert.equal(b.estimated_weight, 1.5); assert.equal(b.pickup_date, TODAY)
-  assert.match(b.item_description, new RegExp(`^${cod.orderNumber} - TEST TraxBook`))
+  assert.equal(b.item_description, `${cod.orderNumber} | TEST TraxBook ${RUN} Size Medium Qty 1`)
   assert.ok(r.label, 'the airway bill is saved at booking')
   const o = await db.getOrder(cod.id)
   assert.equal(o.trackingNumber, r.trackingNumber)
@@ -110,12 +129,12 @@ test('nothing left to pay books as Prepaid with amount 0; the customer email is 
   assert.equal(b.consignee_email_address, 'buyer@example.test')
 })
 
-test('refuses: already booked, abroad, a service Trax does not run to the city', async () => {
+test('refuses: already booked, abroad, a city Trax does not reach by Rush', async () => {
   await fails(trax.book(cod.id, {}, owner), /Already has Trax tracking number/)
   await fails(trax.book(abroad.id, {}, owner), /Ships abroad/)
   const o = await db.createOrder({ customer: `TEST TraxBook ${RUN} abt`, channel: 'Studio', orderDate: TODAY, phone: '03001112225', address: 'Mall Road', city: 'Abbottabad',
     items: [{ productId: product.id, size: 'M', quantity: 1, unitPrice: 5000 }], amount: 5000, advancePaid: 0 }, owner)
-  await fails(trax.book(o.id, { shippingModeId: 2 }, owner), /doesn't deliver Saver Plus to Abbottabad/)
+  await fails(trax.book(o.id, { shippingModeId: 2 }, owner), /doesn't deliver Rush to Abbottabad/)
 })
 
 test('the airway bill is served from the saved copy after the rider collects the parcel', async () => {

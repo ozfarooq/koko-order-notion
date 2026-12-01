@@ -7,7 +7,6 @@ import { Modal, Field, money } from '../../ui/kit'
 import { traxPreview, traxCities, traxQuote, traxBook, traxAirwayBill, traxAirwayBills, traxDetails } from '../../data/storage'
 import { openFileData } from '../../utils/fileUpload'
 
-const MODES = [{ id: 1, name: 'Rush' }, { id: 2, name: 'Saver Plus' }, { id: 3, name: 'Swift' }]
 let citiesCache = null
 const loadCities = async () => (citiesCache ??= await traxCities().catch((err) => { citiesCache = null; throw err }))
 
@@ -48,12 +47,13 @@ export function TraxBookModal({ orderId, open, onClose, onBooked }) {
   }, [open, orderId])
 
   const city = useMemo(() => cities.find((c) => c.id === d?.cityId), [cities, d?.cityId])
-  const modes = city?.modes?.length ? MODES.filter((m) => city.modes.includes(m.name)) : MODES
+  // Koko always ships Rush
+  const noRush = !!(city && city.modes.length && !city.modes.includes('Rush'))
   const set = (k, v) => setD((x) => ({ ...x, [k]: v }))
   const pickCity = (text) => {
     setCityText(text)
     const c = cities.find((x) => x.name.toLowerCase() === text.trim().toLowerCase())
-    setD((x) => ({ ...x, cityId: c?.id || null, shippingModeId: c && c.modes.length && !c.modes.includes(MODES.find((m) => m.id === x.shippingModeId)?.name) ? MODES.find((m) => c.modes.includes(m.name))?.id || 1 : x.shippingModeId }))
+    setD((x) => ({ ...x, cityId: c?.id || null }))
   }
 
   // Trax's charge follows the city, weight, service and amount
@@ -65,10 +65,11 @@ export function TraxBookModal({ orderId, open, onClose, onBooked }) {
     setQuoting(true)
     const t = setTimeout(() => traxQuote(d).then(setQ, () => setQ(null)).finally(() => setQuoting(false)), 450)
     return () => clearTimeout(t)
-  }, [d?.cityId, d?.weight, d?.shippingModeId, d?.amount, d?.pickupAddressId]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [d?.cityId, d?.weight, d?.amount, d?.pickupAddressId]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (open) first.current = true }, [open])
 
-  const blockers = (p?.problems || []).filter((x) => !(d?.cityId && /city/i.test(x)))
+  const blockers = (p?.problems || []).filter((x) => !(d?.cityId && /city/i.test(x)) && !/deliver Rush/.test(x))
+  if (noRush) blockers.push(`Trax doesn't deliver Rush to ${city.name}: book this one on the Sonic portal`)
   if (p && !d?.cityId && !blockers.some((x) => /city/i.test(x))) blockers.push('Choose the Trax city')
 
   const book = async () => {
@@ -100,7 +101,7 @@ export function TraxBookModal({ orderId, open, onClose, onBooked }) {
         {p && d && !done && (<>
           <div className="rounded-xl bg-subtle px-3 py-2.5 text-ink-soft">
             <p className="font-semibold text-ink">{p.order.customer} · {p.order.phone || 'no phone'}</p>
-            <p className="whitespace-pre-line text-xs">{[p.order.address, p.order.city].filter(Boolean).join(', ') || 'No address'}</p>
+            <p className="whitespace-pre-line text-xs">On the order: {[p.order.address, p.order.city].filter(Boolean).join(', ') || 'no address'}</p>
           </div>
           {blockers.length > 0 && (
             <ul className="space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
@@ -109,14 +110,12 @@ export function TraxBookModal({ orderId, open, onClose, onBooked }) {
             </ul>
           )}
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Trax city" hint={city ? `Delivers: ${city.modes.join(', ') || 'all services'}` : 'Type and pick from the list'}>
+            <Field label="Trax city" hint={city ? (noRush ? `No Rush service to ${city.name}` : 'Rush delivers here') : 'Type and pick from the list'}>
               <input className="input" list="trax-cities" value={cityText} onChange={(e) => pickCity(e.target.value)} placeholder="e.g. Lahore" />
               <datalist id="trax-cities">{cities.map((c) => <option key={c.id} value={c.name} />)}</datalist>
             </Field>
-            <Field label="Service">
-              <select className="input" value={d.shippingModeId} onChange={(e) => set('shippingModeId', Number(e.target.value))}>
-                {modes.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-              </select>
+            <Field label="Service" hint="Every Koko parcel goes Rush">
+              <div className="input flex items-center bg-subtle text-ink">Rush · Regular</div>
             </Field>
             <Field label="Collect on delivery (PKR)" hint={Number(d.amount) > 0 ? 'Cash on delivery' : 'Nothing to collect: booked as Prepaid'}>
               <input className="input" type="number" min="0" step="1" value={d.amount} onChange={(e) => set('amount', e.target.value)} />
@@ -131,6 +130,9 @@ export function TraxBookModal({ orderId, open, onClose, onBooked }) {
               <select className="input" value={d.pickupAddressId} onChange={(e) => set('pickupAddressId', Number(e.target.value))}>
                 {p.pickupAddresses.map((a) => <option key={a.id} value={a.id}>{a.id} · {a.label}</option>)}
               </select>
+            </Field>
+            <Field label="Address on the airway bill" className="sm:col-span-2" hint="Tidied from the order's address. Check it reads right; changes here apply to this parcel only.">
+              <textarea className="input min-h-[64px]" rows={2} maxLength={190} value={d.address} onChange={(e) => set('address', e.target.value)} />
             </Field>
             <Field label="Description on the airway bill" className="sm:col-span-2">
               <input className="input" maxLength={190} value={d.description} onChange={(e) => set('description', e.target.value)} />
@@ -221,14 +223,15 @@ export function TraxBulkModal({ orders, open, onClose, onDone }) {
                 <p className="font-semibold text-ink">{r.o.orderNumber} <span className="font-normal text-muted">{r.o.customer}</span></p>
                 <span className="text-xs">{tag(r)}</span>
               </div>
-              {r.p && <p className="text-xs text-muted">{r.p.draft.cityName || r.o.city || 'No city'} · {Number(r.p.draft.amount) > 0 ? `COD ${money(r.p.draft.amount)}` : 'Prepaid'}{r.p.quote ? ` · Trax ${money(r.p.quote.total)}` : ''}</p>}
+              {r.p && <p className="text-xs text-ink-soft">{r.p.draft.address}</p>}
+              {r.p && <p className="text-xs text-muted">{r.p.draft.cityName || r.o.city || 'No city'} ·{Number(r.p.draft.amount) > 0 ? `COD ${money(r.p.draft.amount)}` : 'Prepaid'}{r.p.quote ? ` · Trax ${money(r.p.quote.total)}` : ''}</p>}
               {r.before && <p className="text-xs text-muted">Already booked</p>}
               {(r.p?.problems?.length > 0 || r.error) && <p className="text-xs text-amber-700 dark:text-amber-300">{r.error || r.p.problems.join('. ')}</p>}
             </div>
           </div>
         ))}
         <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-xs text-muted">
-          <span>Booked with the usual settings: Rush, 1 kg, today's pickup, balance due as COD. Open an order to change them.</span>
+          <span>Booked with the usual settings: Rush, 1 kg, today's pickup, balance due as COD, "Call before delivery", tidied address. Open an order to change them.</span>
           <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" className="accent-plum-600" checked={moveStatus} onChange={(e) => setMoveStatus(e.target.checked)} />Move Ready orders to Out for Delivery</label>
         </div>
       </div>
