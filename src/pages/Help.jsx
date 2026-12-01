@@ -89,7 +89,7 @@ function sectionsFor({ can, resellers }) {
     can('orders:write') && {
       id: 'website', title: 'Website orders', icon: Globe, keywords: 'shopify website import online order',
       body: (
-        <p>On <Go to="/orders">Orders</Go>, <b>Import from website</b> brings in kokoatelier.com orders from the last 60 days with their customer, items and payment. Orders already imported are skipped, so it's safe to run any time.</p>
+        <p>On <Go to="/orders">Orders</Go>, <b>Import from Koko Atelier Shopify Store</b> brings in kokoatelier.com orders from the last 60 days with their customer, items and payment. Orders already imported are skipped, so it's safe to run any time.</p>
       ),
     },
     can('orders:write') && {
@@ -167,7 +167,7 @@ function sectionsFor({ can, resellers }) {
         <dl className="divide-y divide-line">
           {can('orders:write') && <Term k="A price or item is wrong">Open the order and click <b>Edit</b>.</Term>}
           {can('customers:merge') && <Term k="A customer appears twice">Merge them from the profile you keep.</Term>}
-          {can('orders:write') && <Term k="A website order is missing">Run <b>Import from website</b> on Orders (it covers the last 60 days).</Term>}
+          {can('orders:write') && <Term k="A website order is missing">Run <b>Import from Koko Atelier Shopify Store</b> on Orders (it covers the last 60 days).</Term>}
           {can('products:read') && <Term k="The receipt has no outfit photo">The design needs photos in the catalogue; run <b>Sync from website</b> or check the design's page.</Term>}
           <Term k="Something looks wrong">Each order, piece and payment has a history of changes; check it, or ask the owner.</Term>
         </dl>

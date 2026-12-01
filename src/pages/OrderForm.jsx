@@ -375,7 +375,7 @@ export default function OrderForm() {
               </div>
             </Field>
             {form.channel === 'Shopify' && (
-              <Field label="Shopify order no." hint={isEdit ? undefined : 'Website orders are best brought in with Orders › Import from website, which fills this in.'}>
+              <Field label="Shopify order no." hint={isEdit ? undefined : 'Website orders are best brought in with Orders › Import from Koko Atelier Shopify Store, which fills this in.'}>
                 <input className="input" value={form.shopifyOrderNumber} onChange={set('shopifyOrderNumber')} placeholder={next?.lastShopify ? `Last saved: ${next.lastShopify}` : '#1195'} />
               </Field>
             )}

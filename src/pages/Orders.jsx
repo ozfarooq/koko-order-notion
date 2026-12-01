@@ -196,7 +196,7 @@ export default function Orders() {
         actions={
           <>
             <button className="btn-secondary" onClick={load} disabled={loading}><RefreshCw size={14} className={loading ? 'animate-spin' : ''} />Refresh</button>
-            {can('orders:write') && <button className="btn-secondary" onClick={() => setImportingWeb(true)}><Globe size={14} />Import from website</button>}
+            {can('orders:write') && <button className="btn-secondary" onClick={() => setImportingWeb(true)}><Globe size={14} />Import from Koko Atelier Shopify Store</button>}
             {can('orders:write') && <button className="btn-primary" onClick={() => navigate('/orders/new')}><PlusCircle size={16} />New order</button>}
           </>
         }

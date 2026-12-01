@@ -47,7 +47,7 @@ export default function WebsiteImport({ open, onClose, onDone }) {
   const shown = showAll ? orders : orders.filter((o) => o.suggested)
 
   return (
-    <Modal open={open} onClose={onClose} size="lg" title="Import from website"
+    <Modal open={open} onClose={onClose} size="lg" title="Import from Koko Atelier Shopify Store"
       subtitle={data ? `Website orders since ${fmtDate(data.since)} that aren't in the app yet` : 'Checking the website for new orders'}
       footer={result || error ? <button className="btn-primary" onClick={onClose}>Done</button> : <>
         <button className="btn-secondary" onClick={onClose}>Cancel</button>
