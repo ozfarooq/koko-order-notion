@@ -217,7 +217,7 @@ export default function OrderForm() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <Section icon={User} title="Customer" hint="Search existing customers so repeat clients keep one record">
             <CustomerPicker value={form} onChange={(c) => { setForm((f) => ({ ...f, ...c })); setErrors((e) => ({ ...e, customer: undefined })) }} error={errors.customer} />
             <AnimatePresence initial={false}>
@@ -351,7 +351,7 @@ export default function OrderForm() {
         </div>
 
         {/* Summary */}
-        <aside className="space-y-6 lg:sticky lg:top-6 lg:self-start">
+        <aside className="min-w-0 space-y-6 lg:sticky lg:top-6 lg:self-start">
           <section className="card space-y-4 p-5">
             <h2 className="section-title">Order</h2>
             <Field label="Order type" hint={isPR ? 'Sent free to an influencer. Not counted as revenue.' : undefined}>

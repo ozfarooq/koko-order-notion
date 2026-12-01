@@ -40,7 +40,7 @@ export default function ProductPage() {
       <button className="btn-ghost -ml-2" onClick={() => navigate(-1)}><ArrowLeft size={15} />Back</button>
       <div className="grid gap-8 lg:grid-cols-[380px_1fr]">
         <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.4, ease }}
-          className="space-y-2 lg:sticky lg:top-6 lg:self-start">
+          className="min-w-0 space-y-2 lg:sticky lg:top-6 lg:self-start">
           <div className="overflow-hidden rounded-2xl bg-subtle2 shadow-soft">
             {p.images.length ? <img src={p.images[photo] || p.images[0]} alt={p.name} className="aspect-[3/4] w-full object-cover" /> : <div className="flex aspect-[3/4] items-center justify-center text-faint"><Shirt size={48} /></div>}
           </div>
@@ -56,7 +56,7 @@ export default function ProductPage() {
           )}
         </motion.div>
 
-        <motion.div variants={listParent} initial="hidden" animate="show" className="space-y-5">
+        <motion.div variants={listParent} initial="hidden" animate="show" className="min-w-0 space-y-5">
           <motion.div variants={listItem}>
             {p.collection
               ? <Link to={`/catalogue/collections/${p.collectionId}`} className="eyebrow hover:underline">{p.collection}</Link>

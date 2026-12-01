@@ -122,7 +122,7 @@ function OrderPopup({ order, onClose }) {
 
 function KanbanColumn({ col, orders, onOpen }) {
   return (
-    <div className="flex w-72 flex-shrink-0 flex-col rounded-2xl bg-subtle2/80 overflow-hidden">
+    <div className="flex w-[82vw] max-w-[300px] flex-shrink-0 snap-start flex-col overflow-hidden rounded-2xl bg-subtle2/80 sm:w-72">
       <div className="flex items-center gap-2.5 px-4 py-3">
         <div className={`h-3 w-3 rounded-full flex-shrink-0 ${col.color}`} />
         <span className="text-sm font-bold text-ink flex-1">{col.label}</span>
@@ -131,7 +131,7 @@ function KanbanColumn({ col, orders, onOpen }) {
         </span>
       </div>
 
-      <div className="flex-1 overflow-y-auto space-y-2.5 px-3 pb-3 max-h-[calc(100vh-160px)]">
+      <div className="space-y-2.5 px-3 pb-3 md:min-h-0 md:flex-1 md:overflow-y-auto">
         {orders.length === 0 ? (
           <div className="rounded-xl border-2 border-dashed border-line py-8 text-center">
             <p className="text-xs text-faint">No orders</p>
@@ -163,9 +163,9 @@ export default function BoardReadOnly() {
   const [open, setOpen] = useState(null)
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-canvas">
+    <div className="flex min-h-[100dvh] flex-col bg-canvas md:h-[100dvh] md:overflow-hidden">
       {/* Header */}
-      <div className="flex flex-shrink-0 items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 sm:px-6 sm:py-4">
+      <div className="sticky top-0 z-10 flex flex-shrink-0 items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 sm:px-6 sm:py-4">
         <div className="flex min-w-0 items-center gap-3 sm:gap-4">
           <img
             src="/brand/emblem.png"
@@ -200,7 +200,7 @@ export default function BoardReadOnly() {
           <div className="h-8 w-8 animate-spin rounded-full border-4 border-brand-200 border-t-brand-600" />
         </div>
       ) : (
-        <div className="flex flex-1 gap-4 overflow-x-auto p-4 pb-4 sm:p-6">
+        <div className="flex snap-x scroll-px-4 items-start gap-3 overflow-x-auto overscroll-x-contain p-4 sm:gap-4 sm:p-6 md:min-h-0 md:flex-1 md:items-stretch">
           {KANBAN_COLUMNS.map((col) => (
             <KanbanColumn key={col.value} col={col} orders={grouped[col.value] || []} onOpen={setOpen} />
           ))}

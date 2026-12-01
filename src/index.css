@@ -154,3 +154,7 @@
   body.printing-report main { width: 100% !important; display: block !important; }
   body.printing-report .print\:hidden { display: none !important; }
 }
+
+/* Sideways strips (tabs) that scroll on a phone without a visible bar */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

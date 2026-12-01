@@ -185,12 +185,12 @@ export function Field({ label, hint, error, children, className = '' }) {
 // ── Segmented control ──────────────────────────────────────────────────
 export function Segmented({ options, value, onChange }) {
   return (
-    <div className="inline-flex rounded-lg border border-line bg-subtle p-0.5">
+    <div className="no-scrollbar inline-flex max-w-full overflow-x-auto rounded-lg border border-line bg-subtle p-0.5">
       {options.map((o) => (
         <button
           key={o.value}
           onClick={() => onChange(o.value)}
-          className={`relative whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold transition ${value === o.value ? 'text-ink' : 'text-muted hover:text-ink'}`}
+          className={`relative flex-shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold transition ${value === o.value ? 'text-ink' : 'text-muted hover:text-ink'}`}
         >
           {value === o.value && (
             <motion.span layoutId={`seg-${options.map((x) => x.value).join()}`} className="absolute inset-0 rounded-md bg-surface shadow-sm" transition={{ duration: 0.25, ease }} />

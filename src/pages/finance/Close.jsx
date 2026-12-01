@@ -153,7 +153,7 @@ function MonthDetail({ month }) {
   const saveRates = async () => { try { await setLossRates(rates); toast.success('Loss rates saved; run the allowance to book them'); load() } catch (err) { toast.error(err.message) } }
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <section className="space-y-2">
+      <section className="min-w-0 space-y-2">
         <h2 className="section-title">Expected credit losses</h2>
         {!ecl ? <SkeletonRows rows={4} /> : (
           <div className="card overflow-x-auto">
@@ -175,7 +175,7 @@ function MonthDetail({ month }) {
           </div>
         )}
       </section>
-      <section className="space-y-2">
+      <section className="min-w-0 space-y-2">
         <h2 className="section-title">Exchange revaluation</h2>
         {!fx ? <SkeletonRows rows={3} /> : fx.items.length === 0 && !fx.missingRates.length ? <p className="card px-4 py-3 text-sm text-muted">No foreign-currency reseller balances at {fmtDate(fx.asOf)}.</p> : (
           <div className="card divide-y divide-line text-sm">
@@ -221,7 +221,7 @@ function Assets() {
         <button className="btn-primary" onClick={() => setEdit({ source: 'purchase' })}><Plus size={15} />Add an asset</button>
       </div>
       {sug.length > 0 && (
-        <section className="space-y-2">
+        <section className="min-w-0 space-y-2">
           <h2 className="section-title">Might be fixed assets</h2>
           <div className="card divide-y divide-line text-sm">
             {sug.map((s) => (

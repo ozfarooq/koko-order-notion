@@ -66,7 +66,7 @@ function Column({ col, orders, onOpen, canDrag }) {
         <span className="rounded-full bg-surface px-2 text-xs font-semibold text-muted">{orders.length}</span>
       </div>
       {total > 0 && <p className="px-3 pb-2 text-[11px] text-faint">{money(total)}</p>}
-      <div className="flex-1 space-y-2 overflow-y-auto px-2 pb-3" style={{ minHeight: 80 }}>
+      <div className="space-y-2 px-2 pb-3 md:min-h-0 md:flex-1 md:overflow-y-auto" style={{ minHeight: 80 }}>
         {orders.map((o) => <DraggableCard key={o.id} order={o} onOpen={onOpen} disabled={!canDrag} />)}
         {orders.length === 0 && <div className={`rounded-xl border-2 border-dashed py-6 text-center text-[11px] ${isOver ? 'border-plum-300 text-accent' : 'border-line text-faint'}`}>Drop here</div>}
       </div>
@@ -133,7 +133,7 @@ export default function Kanban() {
   const active = orders.filter((o) => !['Paid', 'Cancelled', 'Returned'].includes(o.status)).length
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex flex-col md:h-full">
       <div className="space-y-4 p-4 pb-2 sm:p-6 sm:pb-3 lg:px-8">
         <PageHeader
           eyebrow="Retail" title="Status Board" icon={KanbanIcon}
@@ -167,7 +167,7 @@ export default function Kanban() {
       ) : (
         <DndContext sensors={sensors} collisionDetection={closestCorners}
           onDragStart={({ active }) => setActiveId(active.id)} onDragEnd={handleDragEnd} onDragCancel={() => setActiveId(null)}>
-          <div className="flex flex-1 snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-6 sm:scroll-px-6 sm:px-6 lg:scroll-px-8 lg:px-8">
+          <div className="flex snap-x scroll-px-4 items-start gap-3 overflow-x-auto overscroll-x-contain px-4 pb-6 md:min-h-0 md:flex-1 md:items-stretch sm:scroll-px-6 sm:px-6 lg:scroll-px-8 lg:px-8">
             {visibleColumns.map((c) => (
               <Column key={c.value} col={c} orders={grouped[c.value]} onOpen={(id) => navigate(`/orders/${id}`)} canDrag={canDrag} />
             ))}

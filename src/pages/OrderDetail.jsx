@@ -143,7 +143,7 @@ export default function OrderDetail() {
       </div>
 
       <motion.div variants={listParent} initial="hidden" animate="show" className="grid gap-5 lg:grid-cols-3">
-        <div className="space-y-5 lg:col-span-2">
+        <div className="min-w-0 space-y-5 lg:col-span-2">
           <Card icon={Shirt} title={`Items · ${order.quantity}`}>
             <ul className="divide-y divide-line">
               {order.items.map((i) => (
@@ -199,7 +199,7 @@ export default function OrderDetail() {
           </Card>
         </div>
 
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           <Card icon={User} title="Customer"
             action={FEATURES.customers && can('customers:read') ? <Link to={`/customers/${order.customerId}`} className="text-xs font-semibold text-accent">Profile</Link> : null}>
             <p className="font-display text-2xl font-semibold text-ink">{order.customer}</p>
