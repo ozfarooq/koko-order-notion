@@ -30,7 +30,7 @@ const longDate = (date) => (date ? new Date(date).toLocaleDateString('en-PK', { 
 
 function OutfitImage({ src, alt, className = '' }) {
   const [failed, setFailed] = useState(false)
-  if (!src || failed) return <div className={`flex items-center justify-center bg-subtle2 text-faint ${className}`}><Shirt size={28} /></div>
+  if (!src || failed) return <div className={`flex items-center justify-center bg-subtle2 text-faint ${className}`}><Shirt size={20} /></div>
   return <img src={src} alt={alt} loading="lazy" onError={() => setFailed(true)} className={`object-cover object-top ${className}`} />
 }
 
@@ -41,12 +41,12 @@ function OrderCard({ order, onOpen }) {
   const more = order.items.length - 1
   return (
     <button type="button" onClick={() => onOpen(order)}
-      className={`group block w-full overflow-hidden rounded-xl border ${col?.border || 'border-line'} bg-surface text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-accent`}>
-      <div className="relative">
-        <OutfitImage src={first?.thumb} alt={first?.product || 'Outfit'} className="h-60 w-full transition duration-500 group-hover:scale-[1.03]" />
-        {more > 0 && <span className="absolute right-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-semibold text-white">+{more} more</span>}
+      className={`group flex w-full gap-3 overflow-hidden rounded-xl border ${col?.border || 'border-line'} bg-surface p-2 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-accent`}>
+      <div className="relative h-24 w-[4.5rem] flex-shrink-0 overflow-hidden rounded-lg">
+        <OutfitImage src={first?.thumb} alt={first?.product || 'Outfit'} className="h-full w-full transition duration-500 group-hover:scale-105" />
+        {more > 0 && <span className="absolute inset-x-0 bottom-0 bg-black/60 py-0.5 text-center text-[9px] font-semibold text-white">+{more} more</span>}
       </div>
-      <div className="p-3">
+      <div className="min-w-0 flex-1 py-0.5 pr-1">
         <div className="mb-1 flex items-center gap-2">
           <div className={`h-2 w-2 flex-shrink-0 rounded-full ${col?.color || 'bg-gray-400'}`} />
           <span className="text-xs font-bold tabular-nums text-accent">{order.orderNumber}</span>
