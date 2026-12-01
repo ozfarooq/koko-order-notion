@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react'
-import { RefreshCw, Lock, Calendar } from 'lucide-react'
-import { getBoard, FC_STATUSES } from '../data/storage'
+import { RefreshCw, Lock, Calendar, Shirt } from 'lucide-react'
+import { getBoard } from '../data/storage'
+import { Modal } from '../ui/kit'
+import { MEASUREMENT_FIELDS } from '../data/measurements'
 
 const KANBAN_COLUMNS = [
   { value: 'New',             label: 'New',             color: 'bg-gold-500',   light: 'bg-gold-100',  border: 'border-gold-300',   text: 'text-gold-700'   },
@@ -23,53 +25,101 @@ function groupByStatus(orders) {
   return grouped
 }
 
-function OrderCard({ order }) {
+const MEASURE_LABELS = Object.fromEntries(MEASUREMENT_FIELDS.map((f) => [f.key, f.label]))
+const longDate = (date) => (date ? new Date(date).toLocaleDateString('en-PK', { day: 'numeric', month: 'short', year: 'numeric' }) : '—')
+
+function OutfitImage({ src, alt, className = '' }) {
+  const [failed, setFailed] = useState(false)
+  if (!src || failed) return <div className={`flex items-center justify-center bg-subtle2 text-faint ${className}`}><Shirt size={28} /></div>
+  return <img src={src} alt={alt} loading="lazy" onError={() => setFailed(true)} className={`object-cover object-top ${className}`} />
+}
+
+// The card on the wall: the outfit, its size and when it is due
+function OrderCard({ order, onOpen }) {
   const col = KANBAN_COLUMNS.find((c) => c.value === order.status)
-
+  const first = order.items[0]
+  const more = order.items.length - 1
   return (
-    <div className={`rounded-xl border ${col?.border || 'border-line'} bg-surface p-4 shadow-sm`}>
-      <div className="flex items-center gap-2 mb-2">
-        <div className={`h-2 w-2 rounded-full flex-shrink-0 ${col?.color || 'bg-gray-400'}`} />
-        <span className="tabular-nums font-medium text-xs font-bold text-accent">{order.orderNumber}</span>
+    <button type="button" onClick={() => onOpen(order)}
+      className={`group block w-full overflow-hidden rounded-xl border ${col?.border || 'border-line'} bg-surface text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-accent`}>
+      <div className="relative">
+        <OutfitImage src={first?.thumb} alt={first?.product || 'Outfit'} className="h-60 w-full transition duration-500 group-hover:scale-[1.03]" />
+        {more > 0 && <span className="absolute right-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-semibold text-white">+{more} more</span>}
       </div>
-
-      <p className="text-sm font-semibold text-ink leading-tight mb-1">{order.customer}</p>
-
-      {order.product && (
-        <p className="text-xs text-muted leading-snug mb-1 line-clamp-2">{order.product}</p>
-      )}
-      {order.size && (
-        <span className="inline-block rounded-md bg-subtle2 px-2 py-0.5 text-[11px] font-semibold text-ink-soft mb-2">
-          {order.size}
-        </span>
-      )}
-
-      <div className="flex items-center justify-between gap-2 pt-2 border-t border-line">
-        {order.deliveryDate ? (
-          <span className="flex items-center gap-1 text-[11px] text-faint">
-            <Calendar size={11} />
-            {fmt(order.deliveryDate)}
-          </span>
-        ) : <span />}
-        {order.amount != null && (
-          <span className="text-[11px] font-semibold text-ink-soft">
-            PKR {Number(order.amount).toLocaleString()}
-          </span>
-        )}
-      </div>
-
-      {Number(order.balanceDue) > 0 && (
-        <div className="mt-2">
-          <span className="inline-block rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-semibold text-orange-700">
-            Due: PKR {Number(order.balanceDue).toLocaleString()}
-          </span>
+      <div className="p-3">
+        <div className="mb-1 flex items-center gap-2">
+          <div className={`h-2 w-2 flex-shrink-0 rounded-full ${col?.color || 'bg-gray-400'}`} />
+          <span className="text-xs font-bold tabular-nums text-accent">{order.orderNumber}</span>
         </div>
-      )}
-    </div>
+        {first && <p className="line-clamp-2 text-sm font-semibold leading-tight text-ink">{first.product}</p>}
+        <div className="mt-2 flex items-center justify-between gap-2">
+          {first?.size ? <span className="rounded-md bg-subtle2 px-2 py-0.5 text-[11px] font-semibold text-ink-soft">{first.size}</span> : <span />}
+          {order.deliveryDate && <span className="flex items-center gap-1 text-[11px] text-faint"><Calendar size={11} />{fmt(order.deliveryDate)}</span>}
+        </div>
+      </div>
+    </button>
   )
 }
 
-function KanbanColumn({ col, orders }) {
+// Clicked: the outfit large, size and custom measurements, the customer's name and the dates
+function OrderPopup({ order, onClose }) {
+  const [pick, setPick] = useState(0)
+  useEffect(() => { setPick(0) }, [order])
+  if (!order) return null
+  const item = order.items[pick] || order.items[0]
+  const col = KANBAN_COLUMNS.find((c) => c.value === order.status)
+  const custom = order.customSize
+  const measures = custom ? Object.entries(custom).filter(([k]) => k !== 'notes') : []
+  return (
+    <Modal open onClose={onClose} size="lg" title={order.orderNumber} subtitle={order.customer}>
+      <div className="grid gap-0 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="bg-subtle/50 p-4">
+          <OutfitImage src={item?.image} alt={item?.product || 'Outfit'} className="aspect-[4/5] w-full rounded-xl" />
+          {order.items.length > 1 && (
+            <div className="mt-3 flex gap-2 overflow-x-auto">
+              {order.items.map((it, i) => (
+                <button key={i} type="button" onClick={() => setPick(i)} aria-label={it.product}
+                  className={`h-16 w-12 flex-shrink-0 overflow-hidden rounded-lg ring-2 transition ${i === pick ? 'ring-accent' : 'ring-transparent opacity-70 hover:opacity-100'}`}>
+                  <OutfitImage src={it.thumb} alt="" className="h-full w-full" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="space-y-4 p-5 text-sm">
+          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${col?.light || 'bg-subtle'} ${col?.text || 'text-muted'}`}>
+            <span className={`h-2 w-2 rounded-full ${col?.color || 'bg-gray-400'}`} />{order.status}</span>
+          <div className="space-y-3">
+            {order.items.map((it, i) => (
+              <div key={i} className={`rounded-xl border p-3 ${i === pick ? 'border-accent/40 bg-accent/5' : 'border-line'}`}>
+                <p className="font-semibold text-ink">{it.product}{it.quantity > 1 ? ` × ${it.quantity}` : ''}</p>
+                {it.collection && <p className="text-xs text-muted">{it.collection}</p>}
+                {it.size && <span className="mt-1.5 inline-block rounded-md bg-subtle2 px-2 py-0.5 text-xs font-semibold text-ink-soft">Size: {it.size}</span>}
+              </div>
+            ))}
+          </div>
+          {custom && (
+            <div>
+              <p className="mb-1.5 font-label text-[11px] font-semibold uppercase tracking-wider text-muted">Custom size (inches)</p>
+              {measures.length > 0 && (
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-1 rounded-xl bg-subtle px-3 py-2 text-xs">
+                  {measures.map(([k, v]) => [<dt key={k} className="text-muted">{MEASURE_LABELS[k] || k}</dt>, <dd key={`${k}v`} className="text-right font-semibold tabular-nums text-ink">{v}</dd>])}
+                </dl>
+              )}
+              {custom.notes && <p className="mt-2 whitespace-pre-line rounded-xl bg-subtle px-3 py-2 text-xs text-ink-soft">{custom.notes}</p>}
+            </div>
+          )}
+          <dl className="grid grid-cols-2 gap-3 border-t border-line pt-3">
+            <div><dt className="text-xs text-muted">Order date</dt><dd className="font-semibold text-ink">{longDate(order.orderDate)}</dd></div>
+            <div><dt className="text-xs text-muted">Delivery date</dt><dd className="font-semibold text-ink">{longDate(order.deliveryDate)}</dd></div>
+          </dl>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
+function KanbanColumn({ col, orders, onOpen }) {
   return (
     <div className="flex w-72 flex-shrink-0 flex-col rounded-2xl bg-subtle2/80 overflow-hidden">
       <div className="flex items-center gap-2.5 px-4 py-3">
@@ -86,7 +136,7 @@ function KanbanColumn({ col, orders }) {
             <p className="text-xs text-faint">No orders</p>
           </div>
         ) : (
-          orders.map((order) => <OrderCard key={order.id} order={order} />)
+          orders.map((order) => <OrderCard key={order.orderNumber} order={order} onOpen={onOpen} />)
         )}
       </div>
     </div>
@@ -108,23 +158,24 @@ export default function BoardReadOnly() {
 
   useEffect(() => { load() }, [load])
 
-  const grouped = groupByStatus(orders.filter((o) => !FC_STATUSES.includes(o.status)))
+  const grouped = groupByStatus(orders)
+  const [open, setOpen] = useState(null)
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-canvas">
       {/* Header */}
-      <div className="flex flex-shrink-0 items-center justify-between border-b border-line bg-surface px-6 py-4">
-        <div className="flex items-center gap-4">
+      <div className="flex flex-shrink-0 items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 sm:px-6 sm:py-4">
+        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
           <img
             src="/brand/emblem.png"
             alt="Koko Atelier"
-            className="h-11 w-auto"
+            className="h-9 w-auto flex-shrink-0 sm:h-11"
             onError={(e) => { e.target.style.display = 'none' }}
           />
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-xl font-bold text-ink">Order Status Board</h1>
-              <span className="flex items-center gap-1 rounded-full border border-line bg-subtle2 px-2 py-0.5 text-[11px] font-semibold text-muted">
+              <h1 className="truncate text-lg font-bold text-ink sm:text-xl">Order Status Board</h1>
+              <span className="hidden items-center gap-1 rounded-full border border-line bg-subtle2 px-2 py-0.5 text-[11px] font-semibold text-muted sm:flex">
                 <Lock size={10} /> Read Only
               </span>
             </div>
@@ -148,12 +199,13 @@ export default function BoardReadOnly() {
           <div className="h-8 w-8 animate-spin rounded-full border-4 border-brand-200 border-t-brand-600" />
         </div>
       ) : (
-        <div className="flex flex-1 gap-4 overflow-x-auto p-6 pb-4">
+        <div className="flex flex-1 gap-4 overflow-x-auto p-4 pb-4 sm:p-6">
           {KANBAN_COLUMNS.map((col) => (
-            <KanbanColumn key={col.value} col={col} orders={grouped[col.value] || []} />
+            <KanbanColumn key={col.value} col={col} orders={grouped[col.value] || []} onOpen={setOpen} />
           ))}
         </div>
       )}
+      {open && <OrderPopup order={open} onClose={() => setOpen(null)} />}
     </div>
   )
 }
