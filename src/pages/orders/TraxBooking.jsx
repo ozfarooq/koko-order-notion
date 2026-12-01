@@ -1,0 +1,317 @@
+// Booking parcels with Trax from the CRM (Sonic API, lib/traxBooking.js): one order from its page, or the
+// orders ticked on the Orders list. The airway bill is saved at booking and printed from here.
+import { useState, useEffect, useMemo, useRef } from 'react'
+import { toast } from 'sonner'
+import { Truck, Printer, CheckCircle2, AlertTriangle, Loader2, RefreshCw } from 'lucide-react'
+import { Modal, Field, money } from '../../ui/kit'
+import { traxPreview, traxCities, traxQuote, traxBook, traxAirwayBill, traxAirwayBills, traxDetails } from '../../data/storage'
+import { openFileData } from '../../utils/fileUpload'
+
+const MODES = [{ id: 1, name: 'Rush' }, { id: 2, name: 'Saver Plus' }, { id: 3, name: 'Swift' }]
+let citiesCache = null
+const loadCities = async () => (citiesCache ??= await traxCities().catch((err) => { citiesCache = null; throw err }))
+
+export async function printAirwayBills(ids) {
+  const tab = window.open('', '_blank')
+  try {
+    const f = ids.length === 1 ? await traxAirwayBill(ids[0]) : await traxAirwayBills(ids)
+    openFileData(f, tab)
+    if (f.missing?.length) toast.warning(`Not included: ${f.missing.map((m) => `${m.orderNumber} (${m.reason})`).join('; ')}`, { duration: 12000 })
+  } catch (err) { tab?.close(); toast.error(err.message, { duration: 10000 }) }
+}
+
+function Quote({ q, loading }) {
+  if (loading) return <span className="flex items-center gap-1.5 text-faint"><Loader2 size={13} className="animate-spin" />Getting Trax's charge…</span>
+  if (!q) return <span className="text-faint">Choose the city to see Trax's charge</span>
+  return <span>Trax charge <b className="text-ink">{money(q.total)}</b> <span className="text-faint">({money(q.charges)} + GST {money(q.gst)}{q.chargeableWeight ? `, ${q.chargeableWeight} kg` : ''})</span></span>
+}
+
+// ── One order ────────────────────────────────────────────────────────────
+export function TraxBookModal({ orderId, open, onClose, onBooked }) {
+  const [p, setP] = useState(null)
+  const [cities, setCities] = useState([])
+  const [d, setD] = useState(null)
+  const [cityText, setCityText] = useState('')
+  const [moveStatus, setMoveStatus] = useState(true)
+  const [q, setQ] = useState(null)
+  const [quoting, setQuoting] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [done, setDone] = useState(null)
+  const [error, setError] = useState(null)
+
+  useEffect(() => {
+    if (!open) return
+    setP(null); setD(null); setDone(null); setError(null); setQ(null)
+    Promise.all([traxPreview(orderId), loadCities()])
+      .then(([pv, cs]) => { setP(pv); setCities(cs); setD(pv.draft); setCityText(pv.draft.cityName); setQ(pv.quote); setMoveStatus(pv.order.status === 'Ready') })
+      .catch((err) => setError(err.message))
+  }, [open, orderId])
+
+  const city = useMemo(() => cities.find((c) => c.id === d?.cityId), [cities, d?.cityId])
+  const modes = city?.modes?.length ? MODES.filter((m) => city.modes.includes(m.name)) : MODES
+  const set = (k, v) => setD((x) => ({ ...x, [k]: v }))
+  const pickCity = (text) => {
+    setCityText(text)
+    const c = cities.find((x) => x.name.toLowerCase() === text.trim().toLowerCase())
+    setD((x) => ({ ...x, cityId: c?.id || null, shippingModeId: c && c.modes.length && !c.modes.includes(MODES.find((m) => m.id === x.shippingModeId)?.name) ? MODES.find((m) => c.modes.includes(m.name))?.id || 1 : x.shippingModeId }))
+  }
+
+  // Trax's charge follows the city, weight, service and amount
+  const first = useRef(true)
+  useEffect(() => {
+    if (!d) return
+    if (first.current) { first.current = false; return }
+    if (!d.cityId) { setQ(null); return }
+    setQuoting(true)
+    const t = setTimeout(() => traxQuote(d).then(setQ, () => setQ(null)).finally(() => setQuoting(false)), 450)
+    return () => clearTimeout(t)
+  }, [d?.cityId, d?.weight, d?.shippingModeId, d?.amount, d?.pickupAddressId]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open) first.current = true }, [open])
+
+  const blockers = (p?.problems || []).filter((x) => !(d?.cityId && /city/i.test(x)))
+  if (p && !d?.cityId && !blockers.some((x) => /city/i.test(x))) blockers.push('Choose the Trax city')
+
+  const book = async () => {
+    setBusy(true)
+    try {
+      const r = await traxBook(orderId, { ...d, moveStatus })
+      setDone(r)
+      toast.success(`Booked with Trax: ${r.trackingNumber}`)
+      onBooked?.(r.order)
+    } catch (err) { toast.error(err.message, { duration: 10000 }) }
+    finally { setBusy(false) }
+  }
+
+  const footer = done
+    ? <><button className="btn-secondary" onClick={onClose}>Close</button><button className="btn-primary" onClick={() => printAirwayBills([orderId])}><Printer size={15} />Print airway bill</button></>
+    : <><button className="btn-secondary" onClick={onClose}>Cancel</button><button className="btn-primary" onClick={book} disabled={!d || busy || blockers.length > 0}><Truck size={15} />{busy ? 'Booking…' : 'Book with Trax'}</button></>
+
+  return (
+    <Modal open={open} onClose={onClose} size="lg" title="Book with Trax" subtitle={p ? `${p.order.orderNumber} · ${p.order.customer}` : 'Loading…'} footer={footer}>
+      <div className="space-y-4 p-5 text-sm">
+        {error && <p className="rounded-xl bg-rose-50 p-3 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p>}
+        {!p && !error && <p className="flex items-center gap-2 text-muted"><Loader2 size={15} className="animate-spin" />Reading the order and Trax's cities…</p>}
+        {done && (
+          <div className="rounded-xl border border-teal-200 bg-teal-50 p-4 text-teal-800 dark:border-teal-900 dark:bg-teal-950/40 dark:text-teal-200">
+            <p className="flex items-center gap-2 font-semibold"><CheckCircle2 size={16} />Booked. Tracking number <span className="font-mono">{done.trackingNumber}</span></p>
+            <p className="mt-1 text-xs">{done.label ? 'The airway bill is saved on the order: print it now or any time from the order.' : "Trax hasn't sent the airway bill yet; Print fetches it and saves it on the order."}</p>
+          </div>
+        )}
+        {p && d && !done && (<>
+          <div className="rounded-xl bg-subtle px-3 py-2.5 text-ink-soft">
+            <p className="font-semibold text-ink">{p.order.customer} · {p.order.phone || 'no phone'}</p>
+            <p className="whitespace-pre-line text-xs">{[p.order.address, p.order.city].filter(Boolean).join(', ') || 'No address'}</p>
+          </div>
+          {blockers.length > 0 && (
+            <ul className="space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+              {blockers.map((b) => <li key={b} className="flex gap-2"><AlertTriangle size={14} className="mt-0.5 flex-shrink-0" />{b}</li>)}
+              {blockers.some((b) => !/city/i.test(b)) && <li className="pl-6 text-xs">Fix it on the order (Edit), then book.</li>}
+            </ul>
+          )}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Trax city" hint={city ? `Delivers: ${city.modes.join(', ') || 'all services'}` : 'Type and pick from the list'}>
+              <input className="input" list="trax-cities" value={cityText} onChange={(e) => pickCity(e.target.value)} placeholder="e.g. Lahore" />
+              <datalist id="trax-cities">{cities.map((c) => <option key={c.id} value={c.name} />)}</datalist>
+            </Field>
+            <Field label="Service">
+              <select className="input" value={d.shippingModeId} onChange={(e) => set('shippingModeId', Number(e.target.value))}>
+                {modes.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+              </select>
+            </Field>
+            <Field label="Collect on delivery (PKR)" hint={Number(d.amount) > 0 ? 'Cash on delivery' : 'Nothing to collect: booked as Prepaid'}>
+              <input className="input" type="number" min="0" step="1" value={d.amount} onChange={(e) => set('amount', e.target.value)} />
+            </Field>
+            <Field label="Weight (kg)" hint="An estimate; Trax weighs the parcel">
+              <input className="input" type="number" min="0.1" step="0.1" value={d.weight} onChange={(e) => set('weight', e.target.value)} />
+            </Field>
+            <Field label="Pickup date">
+              <input className="input" type="date" value={d.pickupDate} onChange={(e) => set('pickupDate', e.target.value)} />
+            </Field>
+            <Field label="Pickup from">
+              <select className="input" value={d.pickupAddressId} onChange={(e) => set('pickupAddressId', Number(e.target.value))}>
+                {p.pickupAddresses.map((a) => <option key={a.id} value={a.id}>{a.id} · {a.label}</option>)}
+              </select>
+            </Field>
+            <Field label="Description on the airway bill" className="sm:col-span-2">
+              <input className="input" maxLength={190} value={d.description} onChange={(e) => set('description', e.target.value)} />
+            </Field>
+            <Field label="Special instructions (optional)" className="sm:col-span-2">
+              <input className="input" maxLength={190} value={d.instructions} onChange={(e) => set('instructions', e.target.value)} placeholder="e.g. Call before delivery" />
+            </Field>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
+            <Quote q={q} loading={quoting} />
+            {p.order.status === 'Ready' && (
+              <label className="flex cursor-pointer items-center gap-2 text-muted"><input type="checkbox" className="accent-plum-600" checked={moveStatus} onChange={(e) => setMoveStatus(e.target.checked)} />Move to Out for Delivery</label>
+            )}
+          </div>
+        </>)}
+      </div>
+    </Modal>
+  )
+}
+
+// ── Several orders from the Orders list ─────────────────────────────────
+export function TraxBulkModal({ orders, open, onClose, onDone }) {
+  const [rows, setRows] = useState([])
+  const [loading, setLoading] = useState(false)
+  const [booking, setBooking] = useState(false)
+  const [moveStatus, setMoveStatus] = useState(true)
+
+  useEffect(() => {
+    if (!open) return
+    let live = true
+    setRows(orders.map((o) => ({ o, state: 'loading' })))
+    setLoading(true)
+    ;(async () => {
+      for (const o of orders) {
+        // Already booked: nothing to check, just reprint
+        const row = o.trackingNumber ? { o, state: 'booked', trackingNumber: o.trackingNumber, before: true }
+          : await traxPreview(o.id).then((p) => ({ o, p, state: p.problems.length ? 'blocked' : 'ready', pick: !p.problems.length }), (err) => ({ o, state: 'blocked', error: err.message }))
+        if (!live) return
+        setRows((rs) => rs.map((r) => (r.o.id === o.id ? row : r)))
+      }
+      if (live) setLoading(false)
+    })()
+    return () => { live = false }
+  }, [open, orders])
+
+  const toBook = rows.filter((r) => r.state === 'ready' && r.pick)
+  const booked = rows.filter((r) => r.state === 'booked')
+  const bookAll = async () => {
+    setBooking(true)
+    let ok = 0
+    for (const r of toBook) {
+      setRows((rs) => rs.map((x) => (x.o.id === r.o.id ? { ...x, state: 'booking' } : x)))
+      try {
+        const res = await traxBook(r.o.id, { ...r.p.draft, moveStatus })
+        ok++
+        setRows((rs) => rs.map((x) => (x.o.id === r.o.id ? { ...x, state: 'booked', trackingNumber: res.trackingNumber } : x)))
+      } catch (err) {
+        setRows((rs) => rs.map((x) => (x.o.id === r.o.id ? { ...x, state: 'failed', error: err.message } : x)))
+      }
+    }
+    setBooking(false)
+    if (ok) { toast.success(`Booked ${ok} parcel${ok === 1 ? '' : 's'} with Trax`); onDone?.() }
+  }
+
+  const tag = (r) => ({
+    loading: <span className="flex items-center gap-1 text-faint"><Loader2 size={12} className="animate-spin" />Checking</span>,
+    ready: <span className="text-teal-700 dark:text-teal-300">Ready</span>,
+    blocked: <span className="text-amber-700 dark:text-amber-300">Can't book</span>,
+    booking: <span className="flex items-center gap-1 text-accent"><Loader2 size={12} className="animate-spin" />Booking</span>,
+    booked: <span className="font-mono text-teal-700 dark:text-teal-300">{r.trackingNumber}</span>,
+    failed: <span className="text-rose-600">Failed</span>,
+  })[r.state]
+
+  return (
+    <Modal open={open} onClose={onClose} size="lg" title="Book with Trax" subtitle={`${orders.length} order${orders.length === 1 ? '' : 's'} selected`}
+      footer={<>
+        <button className="btn-secondary" onClick={onClose} disabled={booking}>Close</button>
+        {booked.length > 0 && <button className="btn-secondary" onClick={() => printAirwayBills(booked.map((r) => r.o.id))} disabled={booking}><Printer size={15} />Print {booked.length} airway bill{booked.length === 1 ? '' : 's'}</button>}
+        <button className="btn-primary" onClick={bookAll} disabled={loading || booking || !toBook.length}><Truck size={15} />{booking ? 'Booking…' : `Book ${toBook.length}`}</button>
+      </>}>
+      <div className="divide-y divide-line text-sm">
+        {rows.map((r) => (
+          <div key={r.o.id} className="flex gap-3 px-5 py-3">
+            <input type="checkbox" className="mt-1 accent-plum-600" disabled={r.state !== 'ready' || booking} checked={r.state === 'ready' ? !!r.pick : r.state === 'booked' || r.state === 'booking'}
+              onChange={(e) => setRows((rs) => rs.map((x) => (x.o.id === r.o.id ? { ...x, pick: e.target.checked } : x)))} />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                <p className="font-semibold text-ink">{r.o.orderNumber} <span className="font-normal text-muted">{r.o.customer}</span></p>
+                <span className="text-xs">{tag(r)}</span>
+              </div>
+              {r.p && <p className="text-xs text-muted">{r.p.draft.cityName || r.o.city || 'No city'} · {Number(r.p.draft.amount) > 0 ? `COD ${money(r.p.draft.amount)}` : 'Prepaid'}{r.p.quote ? ` · Trax ${money(r.p.quote.total)}` : ''}</p>}
+              {r.before && <p className="text-xs text-muted">Already booked</p>}
+              {(r.p?.problems?.length > 0 || r.error) && <p className="text-xs text-amber-700 dark:text-amber-300">{r.error || r.p.problems.join('. ')}</p>}
+            </div>
+          </div>
+        ))}
+        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-xs text-muted">
+          <span>Booked with the usual settings: Rush, 1 kg, today's pickup, balance due as COD. Open an order to change them.</span>
+          <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" className="accent-plum-600" checked={moveStatus} onChange={(e) => setMoveStatus(e.target.checked)} />Move Ready orders to Out for Delivery</label>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
+// ── The parcel on the order page: tracking history, Trax's charges and its COD payout ──────────────
+const when = (iso) => (iso ? new Date(iso.includes('T') ? iso : iso.replace(' ', 'T')).toLocaleString('en-PK', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '')
+export function TraxShipment({ orderId, trackingNumber }) {
+  const [d, setD] = useState(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState(null)
+  const [all, setAll] = useState(false)
+  const load = async () => {
+    setLoading(true); setError(null)
+    try { setD(await traxDetails(orderId)) } catch (err) { setError(err.message) } finally { setLoading(false) }
+  }
+  useEffect(() => { load() }, [orderId, trackingNumber]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const delivered = /delivered/i.test(d?.status || '') && !/return/i.test(d?.status || '')
+  const shown = all ? d?.history || [] : (d?.history || []).slice(0, 4)
+  const row = (k, v, strong) => (v == null || v === false ? null : <div className="flex justify-between gap-3"><dt className="text-muted">{k}</dt><dd className={`text-right tabular-nums ${strong ? 'font-semibold text-ink' : 'text-ink-soft'}`}>{v}</dd></div>)
+  const pk = (v) => money(v, 'PKR', 2)
+  return (
+    <div className="space-y-4 text-sm">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-mono text-xs text-muted">{trackingNumber}</p>
+          <p className={`font-semibold ${delivered ? 'text-teal-700 dark:text-teal-300' : 'text-ink'}`}>{d?.status || (loading ? 'Asking Trax…' : '—')}</p>
+          {d?.shipment && <p className="text-xs text-muted">{[d.shipment.origin, d.shipment.destination].filter(Boolean).join(' → ')}{d.shipment.shippingMode ? ` · ${d.shipment.shippingMode}` : ''}{d.shipment.weight ? ` · ${d.shipment.weight} kg` : ''}</p>}
+        </div>
+        <div className="flex flex-shrink-0 gap-1.5">
+          <button className="btn-secondary px-2.5 py-1.5 text-xs" onClick={load} disabled={loading} aria-label="Refresh from Trax" title="Refresh from Trax"><RefreshCw size={13} className={loading ? 'animate-spin' : ''} /></button>
+          <button className="btn-secondary px-2.5 py-1.5 text-xs" onClick={() => printAirwayBills([orderId])}><Printer size={13} />Airway bill</button>
+        </div>
+      </div>
+      {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p>}
+      {d?.errors?.length > 0 && <p className="text-xs text-amber-700 dark:text-amber-300">{d.errors.join(' · ')}</p>}
+
+      {d?.history?.length > 0 && (
+        <ol className="relative ml-1 space-y-3 border-l border-line pl-4">
+          {shown.map((h, i) => (
+            <li key={i} className="relative">
+              <span className={`absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full ring-2 ring-surface ${i === 0 ? 'bg-accent' : 'bg-line-strong'}`} />
+              <p className={i === 0 ? 'font-semibold text-ink' : 'text-ink-soft'}>{String(h.status).replace(/^Shipment - /, '')}{h.reason && <span className="font-normal text-amber-700 dark:text-amber-300"> · {h.reason}</span>}</p>
+              <p className="text-[11px] text-faint">{when(h.at)}</p>
+            </li>
+          ))}
+          {d.history.length > 4 && <li><button className="text-xs font-semibold text-accent" onClick={() => setAll((x) => !x)}>{all ? 'Show less' : `Show all ${d.history.length} updates`}</button></li>}
+        </ol>
+      )}
+
+      {(d?.charges || d?.shipment) && (
+        <div className="grid gap-4 border-t border-line pt-3 sm:grid-cols-2">
+          <div>
+            <p className="mb-1.5 font-label text-[11px] font-semibold uppercase tracking-wider text-muted">Trax charges</p>
+            {d.charges ? (
+              <dl className="space-y-0.5 text-xs">
+                {row('Weight charge', d.charges.weight != null && pk(d.charges.weight))}
+                {row('Fuel surcharge', !!d.charges.fuel && pk(d.charges.fuel))}
+                {row('FAF', !!d.charges.faf && pk(d.charges.faf))}
+                {row('Cash handling', !!d.charges.cashHandling && pk(d.charges.cashHandling))}
+                {row('GST', d.charges.gst != null && pk(d.charges.gst))}
+                {row('Total', pk(d.charges.total), true)}
+              </dl>
+            ) : <p className="text-xs text-faint">Trax hasn't charged it yet</p>}
+          </div>
+          <div>
+            <p className="mb-1.5 font-label text-[11px] font-semibold uppercase tracking-wider text-muted">Cash on delivery</p>
+            <dl className="space-y-0.5 text-xs">
+              {row('To collect', d.shipment?.collect != null && money(d.shipment.collect))}
+              {row('Payment status', d.paymentStatus || 'Not paid out yet', !!d.paymentStatus)}
+              {d.charges?.netPayable != null && row(d.charges.netPayable < 0 ? 'Trax deducts' : 'Trax pays you', pk(Math.abs(d.charges.netPayable)), true)}
+            </dl>
+            {d.payments.length > 0 && (
+              <ul className="mt-2 space-y-1 border-t border-line pt-2 text-xs">
+                {d.payments.map((x) => <li key={x.id} className="flex justify-between gap-2"><span className="text-muted">Payment #{x.id} · {when(x.at)}</span><span className="font-semibold tabular-nums text-ink">{pk(x.payable ?? x.amount)}</span></li>)}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

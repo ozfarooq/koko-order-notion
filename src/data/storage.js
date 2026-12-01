@@ -202,3 +202,16 @@ export const updatePayment    = (id, paymentId, p) => api(`/resellers/${id}/paym
 export const addPaymentFile   = (id, paymentId, f) => api(`/resellers/${id}/payments/${paymentId}/files`, { method: 'POST', body: JSON.stringify(f) })
 export const getPaymentFile   = (id, paymentId, fileId) => api(`/resellers/${id}/payments/${paymentId}/files/${fileId}`)
 export const deletePaymentFile = (id, paymentId, fileId) => api(`/resellers/${id}/payments/${paymentId}/files/${fileId}`, { method: 'DELETE', body: '{}' })
+
+// ── Trax booking (Sonic API) ──
+const post = (body) => ({ method: 'POST', body: JSON.stringify(body || {}) })
+export const traxPreview     = (id)        => api(`/orders/${id}/trax`)
+export const traxCities      = ()          => api('/trax/cities')
+export const traxQuote       = (d)         => api('/trax/quote', post(d))
+export const traxBook        = (id, d)     => api(`/orders/${id}/trax/book`, post(d))
+export const traxCancel      = (id)        => api(`/orders/${id}/trax/cancel`, post())
+export const traxRefresh     = (id)        => api(`/orders/${id}/trax/refresh`, post())
+export const traxRefreshAll  = ()          => api('/trax/refresh', post())
+export const traxAirwayBill  = (id)        => api(`/orders/${id}/trax/airway-bill`)
+export const traxAirwayBills = (ids)       => api('/trax/airway-bills', post({ ids }))
+export const traxDetails     = (id)        => api(`/orders/${id}/trax/details`)

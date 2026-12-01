@@ -13,6 +13,9 @@ import { listParent, listItem } from '../ui/motion'
 import { useAuth } from '../auth/AuthContext'
 import { FEATURES } from '../app/nav'
 import OrderPayments from './orders/OrderPayments'
+import { TraxBookModal, TraxShipment } from './orders/TraxBooking'
+import { traxCancel } from '../data/storage'
+import { confirmDialog } from '../ui/dialog'
 import { promptDialog } from '../ui/dialog'
 
 const waLink = (phone) => {
@@ -73,6 +76,14 @@ export default function OrderDetail() {
     const v = await promptDialog({ title: 'Trax tracking number', message: 'The number on the Trax airway bill for this parcel. It is shown on the order and links it to Trax settlements.', label: 'Tracking number', defaultValue: order.trackingNumber || '', placeholder: 'e.g. 22320263606690' })
     if (v === null) return
     try { setOrder(await updateOrder(id, { trackingNumber: v })); toast.success('Saved') } catch (err) { toast.error(err.message) }
+  }
+
+  const [booking, setBooking] = useState(false)
+  const [traxBusy, setTraxBusy] = useState(null)
+  const cancelTrax = async () => {
+    if (!(await confirmDialog('Trax cancels the parcel and the order loses its tracking number. You can book it again afterwards.', { title: `Cancel Trax booking ${order.trackingNumber}?`, confirmLabel: 'Cancel booking', cancelLabel: 'Keep it', danger: true }))) return
+    setTraxBusy('cancel')
+    try { const r = await traxCancel(id); setOrder(r.order); toast.success(`Trax booking ${r.cancelled} cancelled`) } catch (err) { toast.error(err.message, { duration: 10000 }) } finally { setTraxBusy(null) }
   }
 
   const changeStatus = async (status) => {
@@ -186,6 +197,12 @@ export default function OrderDetail() {
             </Card>
           )}
 
+          {order.trackingNumber && (
+            <Card icon={Truck} title="Trax shipment">
+              <TraxShipment orderId={id} trackingNumber={order.trackingNumber} />
+            </Card>
+          )}
+
           <Card icon={Clock} title="Activity">
             <ol className="relative space-y-4 border-l border-line pl-5">
               {[...history].reverse().map((e, i) => (
@@ -242,8 +259,14 @@ export default function OrderDetail() {
               <div className="flex items-center justify-between gap-2"><span className="text-muted">Trax tracking</span>
                 <span className="flex items-center gap-1.5">
                   <span className="font-mono text-xs text-ink">{order.trackingNumber || <span className="font-sans text-faint">—</span>}</span>
-                  {can('orders:write') && <button className="text-xs font-semibold text-accent" onClick={editTracking}>{order.trackingNumber ? 'Change' : 'Add'}</button>}
+                  {can('orders:write') && !order.traxBookedAt && <button className="text-xs font-semibold text-accent" onClick={editTracking}>{order.trackingNumber ? 'Change' : 'Add'}</button>}
                 </span></div>
+              <div className="flex flex-wrap gap-2 pt-1">
+                {!order.trackingNumber && can('orders:write') && order.status !== 'Cancelled' && order.status !== 'Returned' && (
+                  <button className="btn-primary px-3 py-1.5 text-xs" onClick={() => setBooking(true)}><Truck size={14} />Book with Trax</button>
+                )}
+                {order.traxBookedAt && can('orders:write') && <button className="px-2 py-1.5 text-xs font-semibold text-rose-600 hover:underline" onClick={cancelTrax} disabled={!!traxBusy}>{traxBusy === 'cancel' ? 'Cancelling…' : 'Cancel booking'}</button>}
+              </div>
               {(order.address || order.city) && (
                 <p className="flex gap-2 text-ink-soft"><MapPin size={14} className="mt-0.5 flex-shrink-0 text-faint" /><span className="whitespace-pre-wrap">{[order.address, order.city, order.country || 'Pakistan'].filter(Boolean).join('\n')}</span></p>
               )}
@@ -252,6 +275,7 @@ export default function OrderDetail() {
         </div>
       </motion.div>
 
+      <TraxBookModal open={booking} orderId={id} onClose={() => setBooking(false)} onBooked={(o) => o && setOrder(o)} />
       <RestockModal open={restocking} order={order} onClose={() => setRestocking(false)} />
 
       <Modal open={confirmDelete} onClose={() => setConfirmDelete(false)} title={`Delete ${order.orderNumber}?`} size="sm"

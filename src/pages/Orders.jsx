@@ -2,13 +2,14 @@ import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { toast } from 'sonner'
-import { Globe, PlusCircle, ChevronDown, Package, TrendingUp, RefreshCw, FileDown, X, Sheet, Search, ClipboardList, Wallet, CalendarClock } from 'lucide-react'
+import { Globe, PlusCircle, ChevronDown, Package, TrendingUp, RefreshCw, FileDown, X, Sheet, Search, ClipboardList, Wallet, CalendarClock, Truck, Printer } from 'lucide-react'
 import { getOrders, groupByStatus, STATUS_OPTIONS } from '../data/storage'
 import StatusBadge from '../components/StatusBadge'
 import { PageHeader, StatCard, SkeletonCards, SkeletonRows, EmptyState, ErrorBanner, money, fmtDate } from '../ui/kit'
 import { ease } from '../ui/motion'
 import { useAuth } from '../auth/AuthContext'
 import WebsiteImport from './orders/WebsiteImport'
+import { TraxBulkModal, printAirwayBills } from './orders/TraxBooking'
 
 const ACTIVE = (o) => !['Cancelled', 'Returned', 'Paid'].includes(o.status)
 const DEFAULT_OPEN = ['New', 'In Tailoring', 'Ready', 'Payment Pending', 'Out for Delivery']
@@ -119,6 +120,7 @@ export default function Orders() {
   const [range, setRange] = useState('all')
   const [custom, setCustom] = useState({ from: '', to: '' })
   const [selectedIds, setSelectedIds] = useState(new Set())
+  const [traxOrders, setTraxOrders] = useState(null)
   const [busy, setBusy] = useState(null)
 
   const load = useCallback(async () => {
@@ -187,6 +189,7 @@ export default function Orders() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
+      <TraxBulkModal open={!!traxOrders} orders={traxOrders || []} onClose={() => setTraxOrders(null)} onDone={load} />
       <WebsiteImport open={importingWeb} onClose={() => setImportingWeb(false)} onDone={load} />
       <PageHeader
         eyebrow="Retail"
@@ -282,6 +285,12 @@ export default function Orders() {
             <button className="inline-flex items-center gap-2 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20" onClick={handleCourierExcel} disabled={!!busy}>
               <Sheet size={14} />{busy === 'xlsx' ? 'Exporting…' : 'Trax sheet'}
             </button>
+            {can('orders:write') && <button className="inline-flex items-center gap-2 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20" onClick={() => setTraxOrders(selected())} disabled={!!busy}>
+              <Truck size={14} />Book with Trax
+            </button>}
+            {selected().some((o) => o.trackingNumber) && <button className="inline-flex items-center gap-2 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20" onClick={() => printAirwayBills(selected().filter((o) => o.trackingNumber).map((o) => o.id))} disabled={!!busy}>
+              <Printer size={14} />Airway bills
+            </button>}
             <button className="rounded-lg p-1.5 text-white/50 hover:text-white" onClick={() => setSelectedIds(new Set())} aria-label="Clear selection"><X size={16} /></button>
           </motion.div>
         )}
