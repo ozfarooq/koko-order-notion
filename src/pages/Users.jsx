@@ -66,6 +66,7 @@ function UserModal({ user, resellers, onClose, onSaved }) {
             <label className="label">{isNew ? 'Password' : 'New password'}</label>
             <input className="input" type="password" value={form.password} onChange={set('password')} required={isNew}
                    placeholder={isNew ? '' : 'Leave blank to keep'} autoComplete="new-password" />
+            <p className="mt-1 text-[11px] text-faint">At least 10 characters, not a common password or the username.{isNew ? '' : ' Setting one signs this person out everywhere.'}</p>
           </div>
           <div>
             <label className="label">Email</label>

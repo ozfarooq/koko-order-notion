@@ -38,7 +38,7 @@ export function ShareTrackingLink({ orderId, orderNumber, customer, phone, track
         <a className="btn-secondary px-2.5 py-1.5 text-xs" target="_blank" rel="noreferrer" href={`https://wa.me/${wa}?text=${encodeURIComponent(text)}`}><MessageCircle size={13} />WhatsApp</a>
         <a className="btn-secondary px-2.5 py-1.5 text-xs" target="_blank" rel="noreferrer" href={url}><ExternalLink size={13} />Open</a>
       </div>
-      <p className="mt-1 text-[11px] text-faint">Anyone with this link sees the order, sizes, Trax status and amounts. Email, phone and house address stay hidden.</p>
+      <p className="mt-1 text-[11px] text-faint">For this customer only: it opens their order tracking on track.kokoatelier.com, never the CRM. Email, phone and house address stay hidden, and the link stops working 30 days after delivery.</p>
     </div>
   )
 }

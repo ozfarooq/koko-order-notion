@@ -65,6 +65,7 @@ export async function api(path, options = {}) {
 export const login          = (username, password) => api('/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) })
 export const logout         = () => api('/auth/logout', { method: 'POST', body: '{}' })
 export const getMe          = () => api('/auth/me')
+export const signOutOtherDevices = () => api('/auth/sign-out-others', { method: 'POST', body: '{}' })
 export const changePassword = (currentPassword, newPassword) =>
   api('/auth/password', { method: 'POST', body: JSON.stringify({ currentPassword, newPassword }) })
 export const getUsers       = () => api('/users')
