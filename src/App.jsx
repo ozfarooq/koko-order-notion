@@ -17,6 +17,7 @@ const Kanban          = lazy(() => import('./pages/Kanban'))
 const OrderForm       = lazy(() => import('./pages/OrderForm'))
 const OrderDetail     = lazy(() => import('./pages/OrderDetail'))
 const BoardReadOnly   = lazy(() => import('./pages/BoardReadOnly'))
+const TrackOrder      = lazy(() => import('./pages/TrackOrder'))
 const Users           = lazy(() => import('./pages/Users'))
 const Customers       = lazy(() => import('./pages/customers/Customers'))
 const CustomerProfile = lazy(() => import('./pages/customers/CustomerProfile'))
@@ -115,6 +116,7 @@ export default function App() {
             <Routes>
               <Route path="/login" element={<Login />} />
               <Route path="/board" element={<BoardReadOnly />} />
+              <Route path="/t/:token" element={<TrackOrder />} />
               <Route element={<ProtectedRoute><Layout /></ProtectedRoute>}>
                 <Route index element={<Home />} />
                 <Route path="/dashboard" element={<Require permission="orders:read"><Dashboard /></Require>} />

@@ -199,7 +199,7 @@ export default function OrderDetail() {
 
           {order.trackingNumber && (
             <Card icon={Truck} title="Trax shipment">
-              <TraxShipment orderId={id} trackingNumber={order.trackingNumber} />
+              <TraxShipment orderId={id} trackingNumber={order.trackingNumber} order={order} />
             </Card>
           )}
 

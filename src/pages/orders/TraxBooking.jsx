@@ -2,9 +2,9 @@
 // orders ticked on the Orders list. The airway bill is saved at booking and printed from here.
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { toast } from 'sonner'
-import { Truck, Printer, CheckCircle2, AlertTriangle, Loader2, RefreshCw } from 'lucide-react'
+import { Truck, Printer, CheckCircle2, AlertTriangle, Loader2, RefreshCw, Copy, MessageCircle, ExternalLink } from 'lucide-react'
 import { Modal, Field, money } from '../../ui/kit'
-import { traxPreview, traxCities, traxQuote, traxBook, traxAirwayBill, traxAirwayBills, traxDetails } from '../../data/storage'
+import { traxPreview, traxCities, traxQuote, traxBook, traxAirwayBill, traxAirwayBills, traxDetails, orderShareLink } from '../../data/storage'
 import { openFileData } from '../../utils/fileUpload'
 
 let citiesCache = null
@@ -17,6 +17,30 @@ export async function printAirwayBills(ids) {
     openFileData(f, tab)
     if (f.missing?.length) toast.warning(`Not included: ${f.missing.map((m) => `${m.orderNumber} (${m.reason})`).join('; ')}`, { duration: 12000 })
   } catch (err) { tab?.close(); toast.error(err.message, { duration: 10000 }) }
+}
+
+// The customer's tracking page link (/t/:token): copy it, or send it on WhatsApp with a short message
+const waNumber = (phone) => { let d = String(phone || '').replace(/\D/g, ''); if (d.startsWith('0')) d = '92' + d.slice(1); return d.length >= 11 ? d : '' }
+export function ShareTrackingLink({ orderId, orderNumber, customer, phone, trackingNumber, compact }) {
+  const [url, setUrl] = useState('')
+  useEffect(() => { orderShareLink(orderId).then((r) => setUrl(window.location.origin + r.path), () => setUrl('')) }, [orderId])
+  if (!url) return null
+  const first = String(customer || '').trim().split(/\s+/)[0] || ''
+  const text = `Hi ${first}, your Koko Atelier order ${orderNumber} has been booked with Trax${trackingNumber ? ` (tracking ${trackingNumber})` : ''}. You can see your order and follow your parcel here: ${url}`
+  const copy = () => navigator.clipboard.writeText(url).then(() => toast.success('Tracking link copied'), () => toast.error("Couldn't copy the link"))
+  const wa = waNumber(phone)
+  return (
+    <div className={compact ? '' : 'rounded-xl border border-line p-3'}>
+      <p className="mb-1.5 text-xs font-semibold text-ink">Customer tracking link</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <input readOnly value={url} onFocus={(e) => e.target.select()} className="input min-w-0 flex-1 py-1.5 font-mono text-[11px]" />
+        <button type="button" className="btn-secondary px-2.5 py-1.5 text-xs" onClick={copy}><Copy size={13} />Copy</button>
+        <a className="btn-secondary px-2.5 py-1.5 text-xs" target="_blank" rel="noreferrer" href={`https://wa.me/${wa}?text=${encodeURIComponent(text)}`}><MessageCircle size={13} />WhatsApp</a>
+        <a className="btn-secondary px-2.5 py-1.5 text-xs" target="_blank" rel="noreferrer" href={url}><ExternalLink size={13} />Open</a>
+      </div>
+      <p className="mt-1 text-[11px] text-faint">Anyone with this link sees the order, sizes, Trax status and amounts (not the email or full phone).</p>
+    </div>
+  )
 }
 
 function Quote({ q, loading }) {
@@ -98,6 +122,7 @@ export function TraxBookModal({ orderId, open, onClose, onBooked }) {
             <p className="mt-1 text-xs">{done.label ? 'The airway bill is saved on the order: print it now or any time from the order.' : "Trax hasn't sent the airway bill yet; Print fetches it and saves it on the order."}</p>
           </div>
         )}
+        {done && p && <ShareTrackingLink orderId={orderId} orderNumber={p.order.orderNumber} customer={p.order.customer} phone={p.order.phone} trackingNumber={done.trackingNumber} />}
         {p && d && !done && (<>
           <div className="rounded-xl bg-subtle px-3 py-2.5 text-ink-soft">
             <p className="font-semibold text-ink">{p.order.customer} · {p.order.phone || 'no phone'}</p>
@@ -241,7 +266,7 @@ export function TraxBulkModal({ orders, open, onClose, onDone }) {
 
 // ── The parcel on the order page: tracking history, Trax's charges and its COD payout ──────────────
 const when = (iso) => (iso ? new Date(iso.includes('T') ? iso : iso.replace(' ', 'T')).toLocaleString('en-PK', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '')
-export function TraxShipment({ orderId, trackingNumber }) {
+export function TraxShipment({ orderId, trackingNumber, order }) {
   const [d, setD] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
@@ -326,6 +351,7 @@ export function TraxShipment({ orderId, trackingNumber }) {
           </div>
         </div>
       )}
+      {order && <div className="border-t border-line pt-3"><ShareTrackingLink compact orderId={orderId} orderNumber={order.orderNumber} customer={order.customer} phone={order.phone} trackingNumber={trackingNumber} /></div>}
     </div>
   )
 }

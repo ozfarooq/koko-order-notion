@@ -214,6 +214,24 @@ test('Trax re-weighs the parcel: booked vs weighed weight, charges and the expec
   assert.ok(r.checked >= 1)
 })
 
+test('customer tracking link: signed, and the page shows only what the customer should see', async () => {
+  const share = await import('../../lib/orderShare.js')
+  const token = share.tokenFor(cod.id)
+  assert.equal(share.orderIdFrom(token), cod.id)
+  assert.throws(() => share.orderIdFrom(token.slice(0, -2) + (token.endsWith('AA') ? 'BB' : 'AA')), /not valid/)
+  assert.throws(() => share.orderIdFrom(prepaid.id.replace(/-/g, '') + token.slice(32)), /not valid/, "another order's id with this signature")
+  await sql`UPDATE customer_payments SET reference = 'TEST-REF-1' WHERE order_id = ${cod.id}`
+  const p = await share.publicOrder(token)
+  assert.equal(p.orderNumber, cod.orderNumber)
+  assert.equal(p.customer.phone, '+92 ••• ••4567')
+  assert.deepEqual(p.money, { total: 20000, paidUpfront: 5000, onDelivery: 15000, upfront: [{ date: p.money.upfront[0].date, amount: 5000, method: 'Bank transfer', reference: 'TEST-REF-1' }] })
+  assert.equal(p.trax.trackingNumber, (await db.getOrder(cod.id)).trackingNumber)
+  assert.equal(p.trax.status, 'Shipment - Out for Delivery')
+  assert.equal(sent.findLast((x) => x.path === '/api/shipment/track').body.type, '1', 'general tracking, without weights or payouts')
+  const text = JSON.stringify(p)
+  for (const secret of ['email', 'charges', 'weight', 'notes', 'createdBy', '03001234567', 'paymentNotes']) assert.ok(!text.includes(secret), `must not show ${secret}`)
+})
+
 test('Trax error messages come through in plain words', async () => {
   const o = await db.createOrder({ customer: `TEST TraxBook ${RUN} err`, channel: 'Studio', orderDate: TODAY, phone: '03001112226', address: 'X', city: 'Lahore',
     items: [{ productId: product.id, size: 'M', quantity: 1, unitPrice: 5000 }], amount: 5000, advancePaid: 0 }, owner)
