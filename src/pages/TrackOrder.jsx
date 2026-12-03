@@ -2,7 +2,7 @@
 // the API sends only what the customer should see (lib/orderShare.js).
 import { useState, useEffect, useCallback } from 'react'
 import { useParams } from 'react-router-dom'
-import { Truck, Shirt, Ruler, Wallet, MapPin, RefreshCw, CheckCircle2, Package } from 'lucide-react'
+import { Truck, Shirt, Ruler, Wallet, MapPin, CheckCircle2, Package } from 'lucide-react'
 import { publicTracking } from '../data/storage'
 import { MEASUREMENT_FIELDS } from '../data/measurements'
 
@@ -87,7 +87,6 @@ export default function TrackOrder() {
                   <p className="text-lg font-semibold text-ink">{plain(o.trax.status)}</p>
                   <p className="text-xs text-muted">Trax tracking number <span className="font-mono text-ink-soft">{o.trax.trackingNumber}</span></p>
                 </div>
-                <button onClick={load} disabled={loading} className="btn-secondary px-2.5 py-1.5 text-xs" aria-label="Refresh"><RefreshCw size={13} className={loading ? 'animate-spin' : ''} /></button>
               </div>
               <ol className="mt-4 grid grid-cols-4 gap-1">
                 {STEPS.map((s, i) => (
@@ -114,7 +113,7 @@ export default function TrackOrder() {
               <div className="mt-4 flex gap-2 border-t border-line pt-3 text-sm text-ink-soft">
                 <MapPin size={15} className="mt-0.5 flex-shrink-0 text-faint" />
                 <div><p className="font-semibold text-ink">{o.customer.name}{o.customer.phone && <span className="font-normal text-muted"> · {o.customer.phone}</span>}</p>
-                  <p className="whitespace-pre-line">{[o.customer.address, o.customer.city].filter(Boolean).join(', ')}</p></div>
+                  <p>{o.customer.address || o.customer.city}</p></div>
               </div>
             )}
           </Section>
