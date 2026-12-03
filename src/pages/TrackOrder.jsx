@@ -2,7 +2,7 @@
 // the API sends only what the customer should see (lib/orderShare.js).
 import { useState, useEffect, useCallback } from 'react'
 import { useParams } from 'react-router-dom'
-import { Truck, Shirt, Ruler, Wallet, MapPin, CheckCircle2, Package } from 'lucide-react'
+import { Truck, Shirt, Ruler, Wallet, MapPin, CheckCircle2, Package, AlertTriangle, Sparkles, RefreshCcw, ExternalLink, MessageCircle, ArrowRight } from 'lucide-react'
 import { publicTracking } from '../data/storage'
 import { MEASUREMENT_FIELDS } from '../data/measurements'
 
@@ -11,6 +11,19 @@ const pkr = (n) => `PKR ${Math.round(Number(n) || 0).toLocaleString('en-PK')}`
 const longDate = (d) => (d ? new Date(d).toLocaleDateString('en-PK', { day: 'numeric', month: 'long', year: 'numeric' }) : '—')
 const when = (iso) => (iso ? new Date(iso).toLocaleString('en-PK', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '')
 const plain = (s) => String(s || '').replace(/^Shipment - /, '')
+
+const waLink = (number, text) => `https://wa.me/${number}?text=${encodeURIComponent(text)}`
+const CARE = [
+  'Dry clean only, to keep the colours and embellishments at their best.',
+  'Steam, or iron on low heat on the reverse, never directly over embroidery or beading.',
+  'Store on a padded hanger in a breathable cotton garment bag, away from direct sunlight.',
+  'Keep perfume, deodorant and jewellery clear of the fabric and embellishments.',
+]
+// The courier tried and couldn't deliver (Trax's latest update), so the customer knows what to do
+function failedAttempt(history) {
+  const h = history?.[0]
+  return h && /unsuccessful|refused|re-?attempt|return confirmation pending/i.test(h.status) ? { reason: h.reason } : null
+}
 
 // Where the parcel is, in four steps the customer recognises
 const STEPS = ['Booked', 'Picked up', 'On the way', 'Delivered']
@@ -51,6 +64,7 @@ export default function TrackOrder() {
   useEffect(() => { if (o) document.title = `${o.orderNumber} · Koko Atelier` }, [o])
 
   const step = stepOf(o?.trax?.status)
+  const attempt = failedAttempt(o?.trax?.history)
   const history = o?.trax?.history || []
   const shown = all ? history : history.slice(0, 4)
 
@@ -97,6 +111,16 @@ export default function TrackOrder() {
                   </li>
                 ))}
               </ol>
+              {attempt && (
+                <div className="mt-4 flex gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+                  <AlertTriangle size={16} className="mt-0.5 flex-shrink-0" />
+                  <div>
+                    <p className="font-semibold">The courier couldn't deliver your parcel{attempt.reason ? ` (${attempt.reason})` : ''}.</p>
+                    <p className="mt-0.5 text-xs">They will try again. Please keep your phone on and someone available at the address, or message us so we can arrange it.</p>
+                    {o.whatsapp && <a className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold underline" target="_blank" rel="noreferrer" href={waLink(o.whatsapp, `Hi Koko Atelier, about my order ${o.orderNumber}: the courier couldn't deliver it.`)}>Message us on WhatsApp</a>}
+                  </div>
+                </div>
+              )}
               {history.length > 0 && (
                 <ol className="relative ml-1 mt-5 space-y-3 border-l border-line pl-4 text-sm">
                   {shown.map((h, i) => (
@@ -168,7 +192,38 @@ export default function TrackOrder() {
             {o.money.onDelivery > 0 && step < 3 && <p className="mt-2 text-xs text-muted">Please pay the courier exactly this amount in cash when your parcel arrives.</p>}
           </Section>
 
-          <p className="pb-6 text-center text-xs text-faint">Questions about your order? Message Koko Atelier on WhatsApp.</p>
+          <Section icon={Sparkles} title="Caring for your outfit">
+            <ul className="space-y-1.5 text-sm text-ink-soft">
+              {CARE.map((c) => <li key={c} className="flex gap-2"><span className="mt-2 h-1 w-1 flex-shrink-0 rounded-full bg-gold-500" />{c}</li>)}
+            </ul>
+          </Section>
+
+          <Section icon={RefreshCcw} title="Alterations and exchanges">
+            <ul className="space-y-1.5 text-sm text-ink-soft">
+              <li>Every outfit is stitched to order for you, so made-to-order and customised pieces can't be returned or exchanged.</li>
+              <li>We offer minor alterations after delivery to adjust the fit: message us with your order number.</li>
+              <li>If your outfit is defective, incomplete or not the size or design you ordered, message us within <span className="font-semibold text-ink">10 days of delivery</span> with your order number and photos.</li>
+            </ul>
+            <a className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-accent hover:underline" href="https://kokoatelier.com/policies/refund-policy" target="_blank" rel="noreferrer">Read our refund policy<ExternalLink size={13} /></a>
+          </Section>
+
+          <div className="rounded-2xl bg-ink px-5 py-6 text-center text-white dark:bg-surface">
+            <p className="font-label text-[11px] font-semibold uppercase tracking-[0.2em] text-gold-300">Questions about your order?</p>
+            <p className="mt-1 text-sm text-white/80 dark:text-ink-soft">We're happy to help with sizing, delivery or anything else.</p>
+            {o.whatsapp && (
+              <a className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#25D366] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:brightness-95" target="_blank" rel="noreferrer"
+                href={waLink(o.whatsapp, `Hi Koko Atelier, I have a question about my order ${o.orderNumber}.`)}>
+                <MessageCircle size={16} />Message us on WhatsApp
+              </a>
+            )}
+          </div>
+
+          <a href="https://kokoatelier.com" target="_blank" rel="noreferrer" className="group block overflow-hidden rounded-2xl border border-line bg-surface p-5 text-center shadow-sm transition hover:shadow-md">
+            <p className="font-label text-[11px] font-semibold uppercase tracking-[0.2em] text-muted">Koko Atelier</p>
+            <p className="mt-1 text-lg font-semibold text-ink">Discover the new collection</p>
+            <span className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-accent">Shop at kokoatelier.com<ArrowRight size={14} className="transition group-hover:translate-x-0.5" /></span>
+          </a>
+          <div className="pb-6" />
         </>)}
       </main>
     </div>
