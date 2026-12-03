@@ -263,6 +263,11 @@ export function TraxShipment({ orderId, trackingNumber }) {
           <p className="font-mono text-xs text-muted">{trackingNumber}</p>
           <p className={`font-semibold ${delivered ? 'text-teal-700 dark:text-teal-300' : 'text-ink'}`}>{d?.status || (loading ? 'Asking Trax…' : '—')}</p>
           {d?.shipment && <p className="text-xs text-muted">{[d.shipment.origin, d.shipment.destination].filter(Boolean).join(' → ')}{d.shipment.shippingMode ? ` · ${d.shipment.shippingMode}` : ''}{d.shipment.weight ? ` · ${d.shipment.weight} kg` : ''}</p>}
+          {d?.shipment?.bookedWeight != null && d.shipment.weight != null && d.shipment.weight !== d.shipment.bookedWeight && (
+            <p className="mt-1 inline-block rounded-md bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+              Booked {d.shipment.bookedWeight} kg · Trax weighed {d.shipment.weight} kg ({d.shipment.weight > d.shipment.bookedWeight ? '+' : ''}{Math.round((d.shipment.weight - d.shipment.bookedWeight) * 100) / 100} kg)
+            </p>
+          )}
         </div>
         <div className="flex flex-shrink-0 gap-1.5">
           <button className="btn-secondary px-2.5 py-1.5 text-xs" onClick={load} disabled={loading} aria-label="Refresh from Trax" title="Refresh from Trax"><RefreshCw size={13} className={loading ? 'animate-spin' : ''} /></button>
@@ -304,9 +309,15 @@ export function TraxShipment({ orderId, trackingNumber }) {
             <p className="mb-1.5 font-label text-[11px] font-semibold uppercase tracking-wider text-muted">Cash on delivery</p>
             <dl className="space-y-0.5 text-xs">
               {row('To collect', d.shipment?.collect != null && money(d.shipment.collect))}
+              {d.expected && d.expected.collect > 0 && (<>
+                {row('Less Trax charges', d.expected.final ? `− ${pk(d.expected.charges)}` : 'after weighing')}
+                {row('Less income tax 2% (WHT)', `− ${pk(d.expected.wht)}`)}
+                {row('Less COD sales tax 2%', `− ${pk(d.expected.sst)}`)}
+                {row(d.expected.final ? 'Trax should pay' : 'Trax should pay, before charges', pk(d.expected.final ? d.expected.payout : d.expected.collect - d.expected.wht - d.expected.sst), true)}
+              </>)}
               {row('Payment status', d.paymentStatus || 'Not paid out yet', !!d.paymentStatus)}
-              {d.charges?.netPayable != null && row(d.charges.netPayable < 0 ? 'Trax deducts' : 'Trax pays you', pk(Math.abs(d.charges.netPayable)), true)}
             </dl>
+            {d.expected?.collect > 0 && <p className="mt-1 text-[11px] text-faint">Trax also takes PKR 100 per payout (IBFT). The books use the Trax invoice when it comes.</p>}
             {d.payments.length > 0 && (
               <ul className="mt-2 space-y-1 border-t border-line pt-2 text-xs">
                 {d.payments.map((x) => <li key={x.id} className="flex justify-between gap-2"><span className="text-muted">Payment #{x.id} · {when(x.at)}</span><span className="font-semibold tabular-nums text-ink">{pk(x.payable ?? x.amount)}</span></li>)}

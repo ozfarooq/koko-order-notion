@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { toast } from 'sonner'
 import { Globe, PlusCircle, ChevronDown, Package, TrendingUp, RefreshCw, FileDown, X, Sheet, Search, ClipboardList, Wallet, CalendarClock, Truck, Printer } from 'lucide-react'
-import { getOrders, groupByStatus, STATUS_OPTIONS } from '../data/storage'
+import { getOrders, groupByStatus, STATUS_OPTIONS, traxRefreshAll } from '../data/storage'
 import StatusBadge from '../components/StatusBadge'
 import { PageHeader, StatCard, SkeletonCards, SkeletonRows, EmptyState, ErrorBanner, money, fmtDate } from '../ui/kit'
 import { ease } from '../ui/motion'
@@ -174,6 +174,15 @@ export default function Orders() {
     } catch (err) { toast.error(`Couldn't create the PDF: ${err.message}`) }
     finally { setBusy(null) }
   }
+  // Status, weight, charges and payout status of every parcel Trax hasn't paid out yet
+  const updateTrax = async () => {
+    setBusy('trax')
+    try {
+      const r = await traxRefreshAll()
+      toast.success(r.checked ? `Updated ${r.updated} of ${r.checked} parcel${r.checked === 1 ? '' : 's'} from Trax${r.failed ? ` (${r.failed} didn't answer)` : ''}` : 'No parcels waiting on Trax')
+      await load()
+    } catch (err) { toast.error(err.message) } finally { setBusy(null) }
+  }
   const handleCourierExcel = async () => {
     setBusy('xlsx')
     try {
@@ -199,6 +208,7 @@ export default function Orders() {
         actions={
           <>
             <button className="btn-secondary" onClick={load} disabled={loading}><RefreshCw size={14} className={loading ? 'animate-spin' : ''} />Refresh</button>
+            {can('orders:write') && <button className="btn-secondary" onClick={updateTrax} disabled={!!busy}><Truck size={14} className={busy === 'trax' ? 'animate-pulse' : ''} />{busy === 'trax' ? 'Updating…' : 'Update from Trax'}</button>}
             {can('orders:write') && <button className="btn-secondary" onClick={() => setImportingWeb(true)}><Globe size={14} />Import from Koko Atelier Shopify Store</button>}
             {can('orders:write') && <button className="btn-primary" onClick={() => navigate('/orders/new')}><PlusCircle size={16} />New order</button>}
           </>

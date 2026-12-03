@@ -46,7 +46,7 @@ globalThis.fetch = async (url, init = {}) => {
     case '/api/shipment/payment_status': return json({ status: 1, message: 'No Payment Status' })
     case '/api/shipment/payments': return json({ status: 0, payments: [{ id: 5457, datetime: '2026-11-30 13:04:58', type: 0, amount: 15000, charges: '0.00', gst: '0.00', payable: '14448.28' }] })
     case '/api/shipment/cancel': return json({ status: 0, message: `Shipment #${body.tracking_number} is Cancelled` })
-    case '/api/shipment/track': return json({ status: 0, details: { tracking_history: [
+    case '/api/shipment/track': return json({ status: 0, details: { order_information: { weight: 1.8, amount: 15000, shipping_mode: 'Rush' }, tracking_history: [
       { status: 'Shipment - Booked', timestamp: 1795000000 }, { status: 'Shipment - Out for Delivery', timestamp: 1795100000, status_reason: null }] } })
   }
   return json({ status: 1, message: 'Unknown path' })
@@ -193,6 +193,25 @@ test('details: tracking history, charges, payments; "No Payment Status" is empty
   assert.deepEqual(d.errors, [])
   assert.equal(d.payments[0].payable, 14448.28)
   assert.equal((await db.getOrder(cod.id)).traxStatus, 'Shipment - Out for Delivery')
+})
+
+test('Trax re-weighs the parcel: booked vs weighed weight, charges and the expected payout are kept on the order', async () => {
+  const d = await trax.details(cod.id)
+  assert.equal(d.shipment.bookedWeight, 1.5)
+  assert.equal(d.shipment.weight, 1.8)
+  // 15,000 less charges 551.72, WHT 2% 300 and COD sales tax 2% 300
+  assert.deepEqual(d.expected, { collect: 15000, charges: 551.72, wht: 300, sst: 300, payout: 13848.28, final: true })
+  const o = await db.getOrder(cod.id)
+  assert.equal(o.traxBookedWeight, 1.5)
+  assert.equal(o.traxWeight, 1.8)
+  assert.equal(o.traxCharges.total, 551.72)
+  assert.equal(o.traxCharges.gst, 76.1)
+  assert.ok(o.traxSyncedAt)
+  // Before Trax weighs it there are no charges yet: only the taxes are known
+  assert.deepEqual(trax.expectedPayout(7500, null), { collect: 7500, charges: 0, wht: 150, sst: 150, payout: 7200, final: false })
+  // Update from Trax covers every parcel not yet paid out, Excel bookings too
+  const r = await trax.refreshAll()
+  assert.ok(r.checked >= 1)
 })
 
 test('Trax error messages come through in plain words', async () => {
