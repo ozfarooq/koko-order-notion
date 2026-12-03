@@ -25,16 +25,16 @@ export function ShareTrackingLink({ orderId, orderNumber, customer, phone, track
   const [url, setUrl] = useState('')
   useEffect(() => { orderShareLink(orderId).then((r) => setUrl(window.location.origin + r.path), () => setUrl('')) }, [orderId])
   if (!url) return null
-  const first = String(customer || '').trim().split(/\s+/)[0] || ''
-  const text = `Hi ${first}, your Koko Atelier order ${orderNumber} has been booked with Trax${trackingNumber ? ` (tracking ${trackingNumber})` : ''}. You can see your order and follow your parcel here: ${url}`
-  const copy = () => navigator.clipboard.writeText(url).then(() => toast.success('Tracking link copied'), () => toast.error("Couldn't copy the link"))
+  // The message the studio sends with the link (owner's wording)
+  const text = `Great news! Your order is on its way. You can track your shipment here:\n${url}`
+  const copy = () => navigator.clipboard.writeText(text).then(() => toast.success('Message with the tracking link copied'), () => toast.error("Couldn't copy the message"))
   const wa = waNumber(phone)
   return (
     <div className={compact ? '' : 'rounded-xl border border-line p-3'}>
       <p className="mb-1.5 text-xs font-semibold text-ink">Customer tracking link</p>
       <div className="flex flex-wrap items-center gap-2">
         <input readOnly value={url} onFocus={(e) => e.target.select()} className="input min-w-0 flex-1 py-1.5 font-mono text-[11px]" />
-        <button type="button" className="btn-secondary px-2.5 py-1.5 text-xs" onClick={copy}><Copy size={13} />Copy</button>
+        <button type="button" className="btn-secondary px-2.5 py-1.5 text-xs" onClick={copy} title="Copies the message with the link"><Copy size={13} />Copy message</button>
         <a className="btn-secondary px-2.5 py-1.5 text-xs" target="_blank" rel="noreferrer" href={`https://wa.me/${wa}?text=${encodeURIComponent(text)}`}><MessageCircle size={13} />WhatsApp</a>
         <a className="btn-secondary px-2.5 py-1.5 text-xs" target="_blank" rel="noreferrer" href={url}><ExternalLink size={13} />Open</a>
       </div>
