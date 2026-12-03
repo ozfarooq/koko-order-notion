@@ -76,8 +76,9 @@ export default function TrackOrder() {
         {o && (<>
           <div>
             <p className="font-label text-[11px] font-semibold uppercase tracking-[0.2em] text-muted">Your order</p>
-            <h1 className="text-2xl font-bold text-ink">{o.orderNumber}{o.shopifyOrderNumber && <span className="ml-2 text-base font-medium text-muted">Website {o.shopifyOrderNumber}</span>}</h1>
-            <p className="text-sm text-muted">Thank you, {o.customer.name}. Ordered {longDate(o.orderDate)}{o.deliveryDate ? ` · due ${longDate(o.deliveryDate)}` : ''}</p>
+            <h1 className="text-2xl font-bold text-ink">{o.orderNumber}{o.shopifyOrderNumber && <span className="ml-2 text-base font-medium text-muted">Shopify {o.shopifyOrderNumber}</span>}</h1>
+            <p className="text-sm text-muted">Thank you, {o.customer.name}.</p>
+            <p className="text-sm text-muted">Ordered on {longDate(o.orderDate)}{o.deliveryDate && <><span className="mx-2 text-faint">|</span>Due {longDate(o.deliveryDate)}</>}</p>
           </div>
 
           <Section icon={Truck} title="Delivery">
