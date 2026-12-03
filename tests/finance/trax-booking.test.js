@@ -219,7 +219,25 @@ test('customer tracking link: signed, and the page shows only what the customer 
   const token = share.tokenFor(cod.id)
   assert.equal(share.orderIdFrom(token), cod.id)
   assert.throws(() => share.orderIdFrom(token.slice(0, -2) + (token.endsWith('AA') ? 'BB' : 'AA')), /not valid/)
-  assert.throws(() => share.orderIdFrom(prepaid.id.replace(/-/g, '') + token.slice(32)), /not valid/, "another order's id with this signature")
+  // Encrypted: 30 characters that don't contain the order id; every character matters
+  assert.equal(token.length, 30)
+  assert.ok(!token.toLowerCase().includes(cod.id.replace(/-/g, '').slice(0, 8)))
+  for (const i of [0, 10, 21, 29]) {
+    const c = token[i] === 'A' ? 'B' : 'A'
+    assert.throws(() => share.orderIdFrom(token.slice(0, i) + c + token.slice(i + 1)), /not valid/, `changed character ${i}`)
+  }
+  assert.notEqual(share.tokenFor(prepaid.id), token)
+  // A link sent before encryption (order id in hex + signature) still opens
+  const { createHmac, createHash } = await import('node:crypto')
+  const secretKey = process.env.SHARE_LINK_SECRET || createHash('sha256').update(`koko-share:${process.env.DATABASE_URL || ''}`).digest('hex')
+  const hex = cod.id.replace(/-/g, '')
+  assert.equal(share.orderIdFrom(hex + createHmac('sha256', secretKey).update(`order-share:${hex}`).digest('base64url').slice(0, 22)), cod.id)
+  assert.throws(() => share.orderIdFrom(prepaid.id.replace(/-/g, '') + createHmac('sha256', secretKey).update(`order-share:${hex}`).digest('base64url').slice(0, 22)), /not valid/)
+  // The link goes on the tracking site when it's set up
+  process.env.PUBLIC_TRACK_URL = 'https://track.example.test/'
+  assert.equal(share.shareUrl(cod.id, 'https://crm.example.test'), `https://track.example.test/${token}`)
+  delete process.env.PUBLIC_TRACK_URL
+  assert.equal(share.shareUrl(cod.id, 'https://crm.example.test'), `https://crm.example.test/t/${token}`)
   await sql`UPDATE customer_payments SET reference = 'TEST-REF-1' WHERE order_id = ${cod.id}`
   const p = await share.publicOrder(token)
   assert.equal(p.orderNumber, cod.orderNumber)

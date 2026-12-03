@@ -105,7 +105,29 @@ function ThemedToaster() {
   return <Toaster theme={theme} position="top-center" richColors closeButton toastOptions={{ className: 'font-sans' }} />
 }
 
+// The customers' tracking site (track.kokoatelier.com): only the tracking page, no login or CRM at all.
+// Anything else there goes to the shop.
+const TRACKING_SITE = /^track\./i.test(window.location.hostname)
+function ToShop() {
+  useEffect(() => { window.location.replace('https://kokoatelier.com') }, [])
+  return <Spinner full />
+}
+function TrackingSite() {
+  return (
+    <BrowserRouter>
+      <Suspense fallback={<Spinner full />}>
+        <Routes>
+          <Route path="/:token" element={<TrackOrder />} />
+          <Route path="/t/:token" element={<TrackOrder />} />
+          <Route path="*" element={<ToShop />} />
+        </Routes>
+      </Suspense>
+    </BrowserRouter>
+  )
+}
+
 export default function App() {
+  if (TRACKING_SITE) return <MotionProvider><TrackingSite /></MotionProvider>
   return (
     <MotionProvider>
       <AuthProvider>

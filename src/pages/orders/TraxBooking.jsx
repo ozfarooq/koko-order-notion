@@ -23,7 +23,7 @@ export async function printAirwayBills(ids) {
 const waNumber = (phone) => { let d = String(phone || '').replace(/\D/g, ''); if (d.startsWith('0')) d = '92' + d.slice(1); return d.length >= 11 ? d : '' }
 export function ShareTrackingLink({ orderId, orderNumber, customer, phone, trackingNumber, compact }) {
   const [url, setUrl] = useState('')
-  useEffect(() => { orderShareLink(orderId).then((r) => setUrl(window.location.origin + r.path), () => setUrl('')) }, [orderId])
+  useEffect(() => { orderShareLink(orderId).then((r) => setUrl(r.url), () => setUrl('')) }, [orderId])
   if (!url) return null
   // The message the studio sends with the link (owner's wording)
   const text = `Great news! Your order is on its way. You can track your shipment here:\n${url}`
