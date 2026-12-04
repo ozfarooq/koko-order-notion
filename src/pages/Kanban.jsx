@@ -56,7 +56,8 @@ function DraggableCard({ order, onOpen, disabled }) {
 
 function Column({ col, orders, onOpen, canDrag }) {
   const { setNodeRef, isOver } = useDroppable({ id: col.value })
-  const total = orders.reduce((s, o) => s + (Number(o.amount) || 0), 0)
+  // Cancelled and returned orders count nowhere: no money total on their columns
+  const total = ['Cancelled', 'Returned'].includes(col.value) ? 0 : orders.reduce((s, o) => s + (Number(o.amount) || 0), 0)
   return (
     <div ref={setNodeRef}
       className={`flex w-[78vw] max-w-[300px] flex-shrink-0 snap-start flex-col rounded-2xl border transition sm:w-72 ${isOver ? 'border-plum-300 bg-plum-50/70 dark:bg-plum-900/30' : 'border-transparent bg-subtle/70'}`}>
