@@ -1,12 +1,13 @@
 // Reports: every report this login may open, grouped like the business (sales, orders, payments, finance,
 // resellers, customers, inventory), with a search.
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { BarChart3, ShoppingBag, Scissors, Wallet, Landmark, Store, Users, Boxes, Search, ArrowRight } from 'lucide-react'
 import { getReports } from '../../data/storage'
 import { ErrorBanner, Skeleton } from '../../ui/kit'
 import { listParent, listItem } from '../../ui/motion'
+import { REPORT_GROUPS } from '../../app/nav'
 
 const GROUPS = [
   { name: 'Sales', icon: ShoppingBag, tone: 'from-plum-500 to-plum-400' },
@@ -22,6 +23,9 @@ export default function ReportsHome() {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
   const [q, setQ] = useState('')
+  // /reports/g/sales shows one group (from the menu); /reports shows them all
+  const { group: slug } = useParams()
+  const only = REPORT_GROUPS.find((g) => g.slug === slug)?.name
   useEffect(() => { getReports().then(setData).catch((e) => setError(e.message)) }, [])
   const list = (data?.reports || []).filter((r) => !q || `${r.title} ${r.blurb} ${r.group}`.toLowerCase().includes(q.toLowerCase()))
 
@@ -35,7 +39,7 @@ export default function ReportsHome() {
             <img src="/brand/emblem-white.png" alt="" className="hidden h-14 w-auto dark:block" />
             <div>
               <p className="font-label text-[10px] font-semibold uppercase tracking-[0.22em] text-muted">Koko Atelier</p>
-              <h1 className="flex items-center gap-2 font-display text-2xl font-semibold text-ink sm:text-[1.9rem]"><BarChart3 size={22} className="text-accent" />Reports</h1>
+              <h1 className="flex items-center gap-2 font-display text-2xl font-semibold text-ink sm:text-[1.9rem]"><BarChart3 size={22} className="text-accent" />{only ? `${only} reports` : 'Reports'}</h1>
               <p className="text-sm text-muted">Charts and tables for any dates, ready to download as Excel or print as PDF</p>
             </div>
           </div>
@@ -49,7 +53,7 @@ export default function ReportsHome() {
 
       {!data ? <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 9 }, (_, i) => <Skeleton key={i} className="h-24" />)}</div> : (
         <motion.div variants={listParent} initial="hidden" animate="show" className="space-y-7">
-          {GROUPS.map((g) => {
+          {GROUPS.filter((g) => !only || g.name === only).map((g) => {
             const items = list.filter((r) => r.group === g.name)
             if (!items.length) return null
             return (
@@ -73,6 +77,7 @@ export default function ReportsHome() {
               </motion.section>
             )
           })}
+          {only && <Link to="/reports" className="inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:underline">See all reports<ArrowRight size={14} /></Link>}
           {list.length === 0 && <p className="py-10 text-center text-sm text-muted">No report matches "{q}".</p>}
         </motion.div>
       )}

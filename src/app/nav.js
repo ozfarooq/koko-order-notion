@@ -1,11 +1,23 @@
 import {
   LayoutDashboard, ClipboardList, Kanban, PlusCircle, Users, Store, FileText, Images, Contact, Shirt,
   Truck, ReceiptText, Settings, Building2, Boxes, HelpCircle, BookOpen, Settings2, BarChart3, Library, Receipt, ShoppingBasket, HandCoins, UserCog, Inbox, Banknote, Target, Cpu, Workflow, Palette, Database, Map, Landmark, Calculator, CalendarCheck, Scale,
+  ShoppingBag, Scissors, Wallet,
 } from 'lucide-react'
 
 // Screens switched on as each phase ships
 // finance: on everywhere (only owners and the Finance Manager role ever see it); VITE_FINANCE=0 switches it off
 export const FEATURES = { dashboard: true, customers: true, catalogue: true, inventory: true, finance: import.meta.env.VITE_FINANCE !== '0' }
+
+// Report groups (match the groups in lib/reports.js, and the permissions their reports need)
+export const REPORT_GROUPS = [
+  { slug: 'sales', name: 'Sales', icon: ShoppingBag, perms: ['dashboard:money'] },
+  { slug: 'orders', name: 'Orders and production', icon: Scissors, perms: ['orders:read'] },
+  { slug: 'payments', name: 'Payments', icon: Wallet, perms: ['dashboard:money'] },
+  { slug: 'finance', name: 'Finance', icon: Landmark, perms: ['finance:read'] },
+  { slug: 'resellers', name: 'Resellers', icon: Store, perms: ['fc:money'] },
+  { slug: 'customers', name: 'Customers', icon: Users, perms: ['dashboard:money'] },
+  { slug: 'inventory', name: 'Inventory', icon: Boxes, perms: ['inventory:read', 'finance:read'] },
+]
 
 // One navigation model, used by the sidebar, the phone "More" sheet and the command palette.
 // Items are filtered by permission; reseller sections are built from the resellers in the database.
@@ -57,9 +69,13 @@ export function buildNav({ can, user, resellers = [] }) {
     })
   }
 
-  // Reports: anyone who can open at least one (each report checks its own permission)
-  if (!isReseller && ['orders:read', 'finance:read', 'inventory:read', 'fc:money', 'dashboard:money'].some((p) => can(p))) {
-    sections.push({ title: '', root: true, items: [{ to: '/reports', label: 'Reports', icon: BarChart3 }] })
+  // Reports: a group shows when this login may open its reports (the same permissions as lib/reports.js)
+  if (!isReseller) {
+    const groups = REPORT_GROUPS.filter((g) => g.perms.some((p) => can(p)))
+    if (groups.length) sections.push({ title: 'Reports', base: '/reports', items: [
+      { to: '/reports', label: 'All reports', icon: BarChart3, end: true },
+      ...groups.map((g) => ({ to: `/reports/g/${g.slug}`, label: g.name, icon: g.icon })),
+    ] })
   }
 
   if (FEATURES.finance && can('finance:read')) {

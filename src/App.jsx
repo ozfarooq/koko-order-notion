@@ -196,6 +196,7 @@ export default function App() {
                 <Route path="/reports/fc-inventory" element={<LegacyReseller to="/reports/inventory" />} />
                 <Route path="/reports/fc-photos" element={<LegacyReseller to="/reports/product-sheet" />} />
                 <Route path="/reports" element={<ReportsHome />} />
+                <Route path="/reports/g/:group" element={<ReportsHome />} />
                 <Route path="/reports/:id" element={<ReportView />} />
 
                 <Route path="/docs/:slug" element={<Require permission="docs:read"><DocPage /></Require>} />

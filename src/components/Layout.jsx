@@ -85,7 +85,7 @@ function ResellerGroup({ group, collapsed, defaultOpen }) {
 
 const OPEN_KEY = 'koko-nav-open'
 const readOpen = () => { try { return JSON.parse(localStorage.getItem(OPEN_KEY) || 'null') } catch { return null } }
-const inSection = (s, pathname) => [...(s.items || []), ...(s.groups || []).flatMap((g) => g.items)]
+const inSection = (s, pathname) => (s.base && (pathname === s.base || pathname.startsWith(`${s.base}/`))) || [...(s.items || []), ...(s.groups || []).flatMap((g) => g.items)]
   .some((i) => (i.end ? pathname === i.to : pathname === i.to || pathname.startsWith(`${i.to}/`)))
 
 // Sections fold open and shut (remembered); the one holding the current page opens by itself.
