@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { getReports, runReport } from '../../data/storage'
 import { ErrorBanner, Skeleton } from '../../ui/kit'
 import { ReportChart, fmt, fmtDay } from './charts'
+import { titleCase } from '../../ui/text'
 
 // ── Dates ──
 const pkToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' })
@@ -99,7 +100,7 @@ export default function ReportView() {
   const load = () => {
     if (!query) return
     setLoading(true)
-    runReport(id, query).then((x) => { setR(x); setError(null) }).catch((e) => setError(e.message)).finally(() => setLoading(false))
+    runReport(id, query).then((x) => { setR({ ...x, title: titleCase(x.title) }); setError(null) }).catch((e) => setError(e.message)).finally(() => setLoading(false))
   }
   useEffect(load, [id, JSON.stringify(query)]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setSort(null) }, [id])
@@ -164,7 +165,7 @@ export default function ReportView() {
                 <img src="/brand/wordmark.png" alt="Koko Atelier" className="h-5 w-auto dark:invert print:invert-0" />
                 <span className="font-label text-[10px] font-semibold uppercase tracking-[0.22em] text-muted">· Reports · {meta?.group || r?.group || ''}</span>
               </div>
-              <h1 className="mt-1 font-display text-2xl font-semibold text-ink sm:text-[1.75rem]">{r?.title || meta?.title || 'Report'}</h1>
+              <h1 className="mt-1 font-display text-2xl font-semibold text-ink sm:text-[1.75rem]">{r?.title || titleCase(meta?.title) || 'Report'}</h1>
               <p className="text-sm text-muted">{r?.subtitle || meta?.blurb}</p>
               {r && <p className="mt-1 text-xs text-faint">{[span, filterText].filter(Boolean).join(' · ')}{span ? ' · ' : ''}Generated {new Date(r.generatedAt).toLocaleString('en-PK', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}</p>}
             </div>
@@ -230,7 +231,7 @@ export default function ReportView() {
             <div className={`grid gap-4 ${r.charts.length > 1 ? 'lg:grid-cols-2 print:grid-cols-2' : ''}`}>
               {r.charts.map((c) => (
                 <section key={c.title} className="card print-avoid p-4 sm:p-5">
-                  <h2 className="mb-3 font-display text-[15px] font-semibold text-ink">{c.title}</h2>
+                  <h2 className="mb-3 font-display text-[15px] font-semibold text-ink">{titleCase(c.title)}</h2>
                   <ReportChart chart={c} currency={r.currency} />
                 </section>
               ))}

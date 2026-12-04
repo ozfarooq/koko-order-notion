@@ -6,6 +6,7 @@ import { FileSpreadsheet, FileDown } from 'lucide-react'
 import { toPaisa, formatRs } from '../../../lib/finance/money.js'
 import { downloadElementPdf } from '../../utils/statementPdf'
 import { fmtDate } from '../../ui/kit'
+import { titleCase } from '../../ui/text'
 
 const pk = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' })
 const ymd = (d) => d.toISOString().slice(0, 10)
@@ -55,7 +56,7 @@ export const ReportSheet = forwardRef(function ReportSheet({ title, period, chil
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-line pb-4">
         <div>
           <p className="font-label text-[11px] font-semibold uppercase tracking-[0.2em] text-muted">Koko Atelier (Private) Limited</p>
-          <h2 className="mt-1 font-display text-2xl font-semibold text-ink">{title}</h2>
+          <h2 className="mt-1 font-display text-2xl font-semibold text-ink">{titleCase(title)}</h2>
           <p className="text-sm text-muted">{period}</p>
         </div>
         <img src="/brand/wordmark.png" alt="Koko Atelier" className="h-10 w-auto dark:invert" />

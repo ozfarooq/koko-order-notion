@@ -8,6 +8,7 @@ import { getReports } from '../../data/storage'
 import { ErrorBanner, Skeleton } from '../../ui/kit'
 import { listParent, listItem } from '../../ui/motion'
 import { REPORT_GROUPS } from '../../app/nav'
+import { titleCase } from '../../ui/text'
 
 const GROUPS = [
   { name: 'Sales', icon: ShoppingBag, tone: 'from-plum-500 to-plum-400' },
@@ -39,7 +40,7 @@ export default function ReportsHome() {
             <img src="/brand/emblem-white.png" alt="" className="hidden h-14 w-auto dark:block" />
             <div>
               <p className="font-label text-[10px] font-semibold uppercase tracking-[0.22em] text-muted">Koko Atelier</p>
-              <h1 className="flex items-center gap-2 font-display text-2xl font-semibold text-ink sm:text-[1.9rem]"><BarChart3 size={22} className="text-accent" />{only ? `${only} reports` : 'Reports'}</h1>
+              <h1 className="flex items-center gap-2 font-display text-2xl font-semibold text-ink sm:text-[1.9rem]"><BarChart3 size={22} className="text-accent" />{only ? titleCase(`${only} reports`) : 'Reports'}</h1>
               <p className="text-sm text-muted">Charts and tables for any dates, ready to download as Excel or print as PDF</p>
             </div>
           </div>
@@ -60,14 +61,14 @@ export default function ReportsHome() {
               <motion.section key={g.name} variants={listItem}>
                 <h2 className="mb-3 flex items-center gap-2.5">
                   <span className={`flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br ${g.tone} text-white shadow-sm`}><g.icon size={16} /></span>
-                  <span className="font-display text-lg font-semibold text-ink">{g.name}</span>
+                  <span className="font-display text-lg font-semibold text-ink">{titleCase(g.name)}</span>
                   <span className="text-xs text-faint">{items.length}</span>
                 </h2>
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {items.map((r) => (
                     <Link key={r.id} to={`/reports/${r.id}`} className="group card flex items-start gap-3 p-4 transition hover:-translate-y-0.5 hover:border-plum-200 hover:shadow-lift">
                       <div className="min-w-0 flex-1">
-                        <p className="font-semibold text-ink">{r.title}</p>
+                        <p className="font-semibold text-ink">{titleCase(r.title)}</p>
                         <p className="mt-0.5 text-xs text-muted">{r.blurb}</p>
                       </div>
                       <ArrowRight size={16} className="mt-1 flex-shrink-0 text-faint transition group-hover:translate-x-0.5 group-hover:text-accent" />

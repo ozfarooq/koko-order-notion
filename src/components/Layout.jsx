@@ -11,6 +11,7 @@ import CommandPalette from '../app/CommandPalette'
 import ChangePasswordModal from './ChangePasswordModal'
 import { useTheme } from '../ui/theme'
 import { ease } from '../ui/motion'
+import { titleCase } from '../ui/text'
 
 const ROLE_LABELS = { owner: 'Owner', manager: 'Manager', staff: 'Staff', reseller: 'Reseller', finance: 'Finance Manager' }
 const COLLAPSE_KEY = 'koko-sidebar-collapsed'
@@ -36,7 +37,7 @@ function SideLink({ item, collapsed, nested }) {
     <NavLink
       to={item.to}
       end={item.end}
-      title={collapsed ? item.label : undefined}
+      title={collapsed ? titleCase(item.label) : undefined}
       className={({ isActive }) =>
         `group relative flex items-center gap-3 rounded-lg ${nested ? 'py-1.5 pl-3 text-[13px]' : 'py-2 pl-3 text-sm'} pr-3 font-medium transition
          ${isActive ? 'bg-plum-900 text-[#F4EFF2]' : 'text-[#F4EFF2]/55 hover:bg-white/5 hover:text-[#F4EFF2]'}`
@@ -46,7 +47,7 @@ function SideLink({ item, collapsed, nested }) {
         <>
           {isActive && <motion.span layoutId="nav-active" className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r bg-gold-400" transition={{ duration: 0.3, ease }} />}
           <Icon size={nested ? 15 : 17} className={isActive ? 'text-gold-400' : ''} />
-          {!collapsed && <span className="truncate">{item.label}</span>}
+          {!collapsed && <span className="truncate">{titleCase(item.label)}</span>}
         </>
       )}
     </NavLink>

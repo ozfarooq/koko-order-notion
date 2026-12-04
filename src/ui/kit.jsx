@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 import { motion, AnimatePresence, animate, useInView } from 'framer-motion'
 import { X } from 'lucide-react'
 import { ease } from './motion'
+import { titleCase } from './text'
 
 // ── Page header ────────────────────────────────────────────────────────
 export function PageHeader({ eyebrow, title, subtitle, actions, icon: Icon }) {
@@ -16,7 +17,7 @@ export function PageHeader({ eyebrow, title, subtitle, actions, icon: Icon }) {
         )}
         <div className="min-w-0">
           {eyebrow && <p className="eyebrow mb-1">{eyebrow}</p>}
-          <h1 className="text-2xl leading-tight text-ink sm:text-[1.75rem]">{title}</h1>
+          <h1 className="text-2xl leading-tight text-ink sm:text-[1.75rem]">{titleCase(title)}</h1>
           {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
         </div>
       </div>
@@ -108,7 +109,7 @@ export function EmptyState({ icon: Icon, title, hint, action }) {
           <Icon size={24} />
         </div>
       )}
-      <p className="font-display text-xl text-ink">{title}</p>
+      <p className="font-display text-xl text-ink">{titleCase(title)}</p>
       {hint && <p className="max-w-sm text-sm text-muted">{hint}</p>}
       {action}
     </div>
@@ -156,7 +157,7 @@ export function Modal({ open, onClose, title, subtitle, children, footer, size =
             {title && (
               <div className="flex shrink-0 items-start justify-between gap-4 border-b border-line px-5 py-4">
                 <div>
-                  <h2 className="font-display text-2xl font-semibold text-ink">{title}</h2>
+                  <h2 className="font-display text-2xl font-semibold text-ink">{titleCase(title)}</h2>
                   {subtitle && <p className="mt-0.5 text-xs text-muted">{subtitle}</p>}
                 </div>
                 <button className="btn-icon" onClick={onClose} aria-label="Close"><X size={16} /></button>

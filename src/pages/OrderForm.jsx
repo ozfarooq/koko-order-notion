@@ -10,6 +10,7 @@ import CustomerPicker from './orders/CustomerPicker'
 import ProductPicker from './orders/ProductPicker'
 import { Field, money, Skeleton } from '../ui/kit'
 import { ease } from '../ui/motion'
+import { titleCase } from '../ui/text'
 
 const today = () => new Date().toISOString().slice(0, 10)
 const sameText = (a, b) => String(a || '').replace(/\s+/g, ' ').trim().toLowerCase() === String(b || '').replace(/\s+/g, ' ').trim().toLowerCase()
@@ -31,7 +32,7 @@ function Section({ icon: Icon, title, hint, children, action }) {
     <motion.section layout className="card p-5">
       <div className="mb-4 flex items-center gap-3">
         <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-plum-50 text-plum-600 dark:bg-plum-900/40 dark:text-plum-300"><Icon size={16} /></div>
-        <div className="flex-1"><h2 className="font-display text-[17px] font-semibold text-ink">{title}</h2>{hint && <p className="text-xs text-muted">{hint}</p>}</div>
+        <div className="flex-1"><h2 className="font-display text-[17px] font-semibold text-ink">{titleCase(title)}</h2>{hint && <p className="text-xs text-muted">{hint}</p>}</div>
         {action}
       </div>
       {children}
@@ -209,7 +210,7 @@ export default function OrderForm() {
         <button type="button" className="btn-icon border border-line bg-surface" onClick={() => navigate(-1)} aria-label="Back"><ArrowLeft size={16} /></button>
         <div className="flex-1">
           <p className="eyebrow">{isEdit ? 'Edit order' : next ? `New order · ${next.orderNumber}` : 'New order'}</p>
-          <h1 className="text-3xl text-ink">{isEdit ? orderNumber : 'Create an order'}</h1>
+          <h1 className="text-3xl text-ink">{isEdit ? orderNumber : 'Create an Order'}</h1>
         </div>
         <button type="submit" className="btn-primary hidden lg:inline-flex" disabled={saving}><Save size={15} />{saving ? 'Saving…' : isEdit ? 'Save changes' : 'Create order'}</button>
       </div>

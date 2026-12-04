@@ -49,7 +49,7 @@ function UserModal({ user, resellers, onClose, onSaved }) {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onMouseDown={onClose}>
       <form className="card w-full max-w-lg p-6 space-y-4" onMouseDown={(e) => e.stopPropagation()} onSubmit={handleSubmit}>
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-ink">{isNew ? 'Add user' : `Edit ${user.name}`}</h2>
+          <h2 className="text-lg font-bold text-ink">{isNew ? 'Add User' : `Edit ${user.name}`}</h2>
           <button type="button" className="flex h-8 w-8 items-center justify-center rounded-lg text-faint hover:bg-subtle2" onClick={onClose}><X size={16} /></button>
         </div>
 

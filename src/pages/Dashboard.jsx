@@ -8,6 +8,7 @@ import { PageHeader, StatCard, SkeletonCards, Skeleton, ErrorBanner, money, fmtD
 import { listParent, listItem } from '../ui/motion'
 import StatusBadge from '../components/StatusBadge'
 import { monthShort as monthYear, monthLabel, PayBadge } from './resellers/months'
+import { titleCase } from '../ui/text'
 
 const STATUS_HEX = {
   New: '#C9A96E', 'In Tailoring': '#E39B2B', Ready: '#7B2D45', 'Payment Pending': '#B45309',
@@ -20,7 +21,7 @@ function Panel({ title, sub, children, className = '', action }) {
   return (
     <motion.section variants={listItem} className={`card p-4 sm:p-5 ${className}`}>
       <div className="mb-4 flex items-start justify-between gap-3">
-        <div><h2 className="font-display text-[17px] font-semibold text-ink">{title}</h2>{sub && <p className="text-xs text-muted">{sub}</p>}</div>
+        <div><h2 className="font-display text-[17px] font-semibold text-ink">{titleCase(title)}</h2>{sub && <p className="text-xs text-muted">{sub}</p>}</div>
         {action}
       </div>
       {children}
