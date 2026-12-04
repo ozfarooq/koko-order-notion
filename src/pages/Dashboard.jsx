@@ -54,13 +54,14 @@ const PRESETS = [
   { key: '7', label: 'Last 7 days', range: (t) => ({ from: shift(t, -6), to: t }) },
   { key: '15', label: 'Last 15 days', range: (t) => ({ from: shift(t, -14), to: t }) },
   { key: '30', label: 'Last 30 days', range: (t) => ({ from: shift(t, -29), to: t }) },
+  { key: 'all', label: 'All time', range: () => ({ all: '1' }) },
   { key: 'custom', label: 'Custom' },
 ]
 const PREF = 'koko-dashboard-range'
 const readPref = () => { try { return JSON.parse(localStorage.getItem(PREF)) || null } catch { return null } }
 const savePref = (v) => { try { localStorage.setItem(PREF, JSON.stringify(v)) } catch { /* private mode */ } }
 const dayLabel = (d, opts = { day: 'numeric', month: 'short' }) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-PK', { ...opts, timeZone: 'UTC' })
-const rangeLabel = (r) => (r.from === r.to ? dayLabel(r.from, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : `${dayLabel(r.from)} – ${dayLabel(r.to, { day: 'numeric', month: 'short', year: 'numeric' })}`)
+const rangeLabel = (r) => (r.from === r.to ? dayLabel(r.from, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : `${dayLabel(r.from, r.from.slice(0, 4) === r.to.slice(0, 4) ? undefined : { day: 'numeric', month: 'short', year: 'numeric' })} – ${dayLabel(r.to, { day: 'numeric', month: 'short', year: 'numeric' })}`)
 const change = (now, before) => (before ? Math.round(((now - before) / before) * 100) : now ? null : 0)
 
 function RangePicker({ preset, custom, onPreset, onCustom }) {
@@ -87,7 +88,7 @@ function RangePicker({ preset, custom, onPreset, onCustom }) {
 
 // A figure for the chosen dates, with the change against the period before (Shopify style)
 function Metric({ label, value, before, isMoney, note }) {
-  const c = change(value || 0, before || 0)
+  const c = before === undefined ? null : change(value || 0, before || 0)
   const up = c != null && c > 0, down = c != null && c < 0
   return (
     <motion.div variants={listItem} className="card p-4">
@@ -126,11 +127,12 @@ export default function Dashboard() {
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(false)
   const range = preset === 'custom' ? custom : PRESETS.find((p) => p.key === preset).range(pkToday())
+  const key = range.all ? 'all' : `${range.from}|${range.to}`
   const load = useCallback(() => {
-    if (!range.from || !range.to) return
+    if (!range.all && (!range.from || !range.to)) return
     setLoading(true)
     getDashboard(range).then((x) => { setD(x); setError(null) }).catch((e) => setError(e.message)).finally(() => setLoading(false))
-  }, [range.from, range.to]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load() }, [load])
   useEffect(() => { savePref({ preset, custom }) }, [preset, custom])
 
@@ -141,7 +143,10 @@ export default function Dashboard() {
   const agingTotal = d ? d.aging.reduce((s, a) => s + (a.amount || 0), 0) : 0
   const tick = (v) => (byDay ? dayLabel(v) : monthShort(v))
   const span = d ? rangeLabel(d.range) : ''
-  const prevSpan = d ? rangeLabel({ from: d.range.prevFrom, to: d.range.prevTo }) : ''
+  const all = !!d?.range.all
+  const prevSpan = d && !all ? rangeLabel({ from: d.range.prevFrom, to: d.range.prevTo }) : ''
+  const cmp = (v) => (all ? undefined : v)
+  const since = all ? `Since the first order, ${dayLabel(d.range.from, { day: 'numeric', month: 'short', year: 'numeric' })}` : undefined
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
@@ -150,18 +155,18 @@ export default function Dashboard() {
         actions={<button className="btn-secondary" onClick={load} disabled={loading}><RefreshCw size={14} className={loading ? 'animate-spin' : ''} />Refresh</button>} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <RangePicker preset={preset} custom={custom} onPreset={setPreset} onCustom={setCustom} />
-        {d && <p className="text-xs text-muted">{span} <span className="text-faint">· compared with {prevSpan}</span></p>}
+        {d && <p className="text-xs text-muted">{all ? `All time: ${span}` : span}{!all && <span className="text-faint"> · compared with {prevSpan}</span>}</p>}
       </div>
       <ErrorBanner onRetry={load}>{error}</ErrorBanner>
 
       {!d ? <><SkeletonCards /><div className="grid gap-4 lg:grid-cols-3"><Skeleton className="h-80 lg:col-span-2" /><Skeleton className="h-80" /></div></> : (
         <motion.div variants={listParent} initial="hidden" animate="show" className={`space-y-6 transition-opacity ${loading ? 'opacity-60' : ''}`}>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {d.showMoney && <Metric label="Sales" value={now.sales} before={before.sales} isMoney />}
-            <Metric label="Orders" value={now.orders} before={before.orders} />
-            {d.showMoney && <Metric label="Average order value" value={now.averageOrder} before={before.averageOrder} isMoney />}
-            {d.showMoney && <Metric label="Money received" value={now.collected} before={before.collected} isMoney />}
-            {!d.showMoney && <Metric label="PR gifts sent" value={now.pr} before={before.pr} />}
+            {d.showMoney && <Metric label="Sales" value={now.sales} before={cmp(before.sales)} isMoney note={since} />}
+            <Metric label="Orders" value={now.orders} before={cmp(before.orders)} note={since} />
+            {d.showMoney && <Metric label="Average order value" value={now.averageOrder} before={cmp(before.averageOrder)} isMoney note={since} />}
+            {d.showMoney && <Metric label="Money received" value={now.collected} before={cmp(before.collected)} isMoney note={since} />}
+            {!d.showMoney && <Metric label="PR gifts sent" value={now.pr} before={cmp(before.pr)} note={since} />}
           </div>
           {d.showMoney && now.pr > 0 && <p className="-mt-3 text-xs text-muted">{now.pr} PR gift{now.pr === 1 ? '' : 's'} ({money(now.prValue)}) sent in these dates, not counted as sales.</p>}
 
@@ -177,7 +182,7 @@ export default function Dashboard() {
           </div>
 
           <div className="grid gap-4 lg:grid-cols-3">
-            <Panel title={d.showMoney ? 'Sales over time' : 'Orders over time'} sub={`${span}, by order date · dashed line = ${prevSpan}`} className="lg:col-span-2">
+            <Panel title={d.showMoney ? 'Sales over time' : 'Orders over time'} sub={all ? `${span}, by month of order date` : `${span}, by order date · dashed line = ${prevSpan}`} className="lg:col-span-2">
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={d.series} margin={{ top: 4, right: 4, left: -12, bottom: 0 }}>
@@ -188,7 +193,7 @@ export default function Dashboard() {
                     <XAxis dataKey="at" tickFormatter={tick} minTickGap={24} tick={{ fontSize: 11, fill: 'currentColor' }} className="text-faint" axisLine={false} tickLine={false} />
                     <YAxis tickFormatter={compact} tick={{ fontSize: 11, fill: 'currentColor' }} className="text-faint" axisLine={false} tickLine={false} allowDecimals={false} />
                     <Tooltip content={<ChartTip showMoney={d.showMoney} byDay={byDay} />} />
-                    <Area type="monotone" dataKey={d.showMoney ? 'prevSales' : 'prevOrders'} stroke="#B8A487" strokeWidth={1.75} strokeDasharray="5 4" fill="none" isAnimationActive={false} />
+                    {!all && <Area type="monotone" dataKey={d.showMoney ? 'prevSales' : 'prevOrders'} stroke="#B8A487" strokeWidth={1.75} strokeDasharray="5 4" fill="none" isAnimationActive={false} />}
                     <Area type="monotone" dataKey={d.showMoney ? 'sales' : 'orders'} stroke="#7B2D45" strokeWidth={2.5} fill="url(#rev)" isAnimationActive={false} />
                   </AreaChart>
                 </ResponsiveContainer>
