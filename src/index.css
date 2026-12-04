@@ -158,3 +158,12 @@
 /* Sideways strips (tabs) that scroll on a phone without a visible bar */
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Reports on paper: A4, no app chrome, cards and chart blocks kept whole */
+@media print {
+  @page { size: A4; margin: 12mm; }
+  html, body, #root { background: #fff !important; height: auto !important; overflow: visible !important; }
+  .print-avoid { break-inside: avoid; page-break-inside: avoid; }
+  .card { box-shadow: none !important; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

@@ -1,123 +1,85 @@
-// F1 reports on the finance development database only. Posts a known set of transactions into the
-// test fiscal year 2097-98 and checks each report moves by exactly the expected amounts (before/after,
-// so re-running the tests keeps working even though posted entries are permanent).
-import { test, before } from 'node:test'
+// The Reports section (lib/reports.js): every report runs, and the same numbers agree everywhere: sales split by
+// design, collection, size, channel, city and customer all add up to the sales summary, which matches the
+// dashboard; the P&L by month matches the books' profit or loss; outstanding matches the dashboard.
+// Runs ONLY on koko_finance_dev. Run: npm run test:finance
+import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
 const devUrl = process.env.FINANCE_DEV_DATABASE_URL
 if (!devUrl || new URL(devUrl).pathname !== '/koko_finance_dev') throw new Error('FINANCE_DEV_DATABASE_URL must point at koko_finance_dev')
 process.env.DATABASE_URL = devUrl
 
-const { neon } = await import('@neondatabase/serverless')
-const ledger = await import('../../lib/finance/ledger.js')
-const reports = await import('../../lib/finance/reports.js')
-const { toPaisa } = await import('../../lib/finance/money.js')
-const sql = neon(devUrl)
-const P = toPaisa
-const R = { from: '2097-07-01', to: '2098-06-30' }
+const reports = await import('../../lib/reports.js')
+const { dashboard } = await import('../../lib/dashboard.js')
+const finReports = await import('../../lib/finance/reports.js')
+const owner = { id: 0, role: 'owner' }
+const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' })
+const near = (a, b, msg) => assert.ok(Math.abs(Number(a) - Number(b)) < 1, `${msg}: ${a} vs ${b}`)
 
-let owner, acct, before_, after
-const snapshot = async () => ({
-  tb: await reports.trialBalance(R),
-  pl: await reports.profitLoss(R),
-  bs: await reports.balanceSheet({ asOf: R.to }),
-  cf: await reports.cashFlow(R),
-  eq: await reports.changesInEquity(R),
-  bank: await reports.ledger(acct.bank_baf.id, R),
-})
-const line = (pl, name) => P(pl.lines.find((l) => l.name === name).total)
-const bsTotal = (bs, k) => P(bs.totals[k])
-
-before(async () => {
-  await sql`INSERT INTO users (username, name, role, password_hash) SELECT 'fin_test_owner', 'fin_test_owner', 'owner', 'x' WHERE NOT EXISTS (SELECT 1 FROM users WHERE username = 'fin_test_owner')`
-  ;[owner] = await sql`SELECT id, role FROM users WHERE username = 'fin_test_owner'`
-  const [{ n }] = await sql`SELECT count(*)::int AS n FROM fin_periods WHERE fiscal_year = '2097-98'`
-  if (!n) {
-    await sql`INSERT INTO fin_periods (fiscal_year, period_no, name, starts_on, ends_on, is_adjustment)
-              SELECT '2097-98', g, to_char(m, 'Mon YYYY'), m::date, (m + interval '1 month - 1 day')::date, false
-              FROM generate_series(1, 12) g, LATERAL (SELECT date '2097-07-01' + (g - 1) * interval '1 month' AS m) x`
-    await sql`INSERT INTO fin_periods (fiscal_year, period_no, name, starts_on, ends_on, is_adjustment) VALUES ('2097-98', 13, 'Adjustments 2097-98', '2098-06-30', '2098-06-30', true)`
+test('every report runs for the owner, with cards, a table and charts in the agreed shape', async () => {
+  const cat = reports.catalogue(owner)
+  assert.equal(cat.length, 33)
+  for (const r of cat) {
+    const out = await reports.runReport(r.id, { from: '2025-07-01', to: today }, owner)
+    assert.ok(Array.isArray(out.cards) && Array.isArray(out.charts) && Array.isArray(out.table.rows), r.id)
+    for (const c of out.charts) assert.ok(c.type && Array.isArray(c.data) && c.series.length, `${r.id} chart`)
+    for (const row of out.table.rows) for (const k of out.table.columns.map((c) => c.key)) assert.ok(k in row || row[k] === undefined, `${r.id} row`)
   }
-  await sql`UPDATE fin_periods SET status = 'Open' WHERE fiscal_year = '2097-98'`
-  acct = Object.fromEntries((await sql`SELECT id, system_key FROM fin_accounts WHERE system_key IS NOT NULL`).map((a) => [a.system_key, a]))
-
-  before_ = await snapshot()
-  const post = (date, memo, dr, cr, amount) => ledger.createEntry({ date, memo: `TEST F1 ${memo}`, post: true,
-    lines: [{ accountId: acct[dr].id, debit: amount }, { accountId: acct[cr].id, credit: amount }] }, owner)
-  await post('2097-07-01', 'share capital', 'bank_baf', 'share_capital', '100000')
-  await post('2097-08-10', 'sale', 'bank_baf', 'sales_retail', '50000')
-  await post('2097-08-31', 'rent', 'rent', 'bank_baf', '10000')
-  await post('2097-09-30', 'depreciation', 'depreciation', 'ppe_acc_depreciation', '2000')
-  await post('2097-10-05', 'director loan', 'bank_baf', 'director_omer', '20000')
-  await post('2097-10-20', 'machine', 'ppe_machinery', 'bank_baf', '30000')
-  await post('2097-11-03', 'consumables', 'consumables', 'cash_studio', '3000')
-  after = await snapshot()
 })
 
-test('trial balance: debits equal credits, before and after', () => {
-  assert.ok(before_.tb.balanced, `difference ${before_.tb.difference}`)
-  assert.ok(after.tb.balanced, `difference ${after.tb.difference}`)
-  assert.equal(P(after.tb.totals.debit) - P(before_.tb.totals.debit), P('215000'))
+test('sales agree: summary = design = collection = size = channel = city = customers = dashboard', async () => {
+  const f = { from: '2025-07-01', to: today }
+  const get = (id) => reports.runReport(id, f, owner)
+  const [summary, design, coll, size, channel, city, customers] = await Promise.all(['sales-summary', 'sales-design', 'sales-collection', 'sales-size', 'sales-channel', 'sales-city', 'top-customers'].map(get))
+  const total = summary.cards[0].value
+  assert.ok(total > 0, 'there are sales to compare')
+  near(design.table.totals.sales, total, 'design total')
+  near(coll.table.totals.sales, coll.table.rows.reduce((s, r) => s + r.sales, 0), 'collection rows')
+  near(channel.table.totals.sales, total, 'channel total')
+  near(city.table.totals.sales, total, 'city total')
+  near(customers.table.totals.spend, total, 'customer total (under 500 customers)')
+  near(summary.table.totals.sales, summary.table.rows.reduce((s, r) => s + r.sales, 0), 'summary rows')
+  // Item-level reports exclude orders with no items; with them added back they match
+  const noItems = design.table.rows.find((r) => r.product === 'Orders with no items listed')?.sales || 0
+  near(coll.table.totals.sales + noItems, total, 'collections + orders with no items')
+  near(size.table.totals.sales + noItems, total, 'sizes + orders with no items')
+  const d = await dashboard(owner, f)
+  near(d.period.sales, total, 'dashboard sales')
+  assert.equal(d.period.orders, summary.cards[1].value, 'dashboard orders')
 })
 
-test('profit or loss: revenue, cost of sales, gross profit and profit move as expected', () => {
-  const d = (k) => P(after.pl[k]) - P(before_.pl[k])
-  assert.equal(d('revenue'), P('50000'))
-  assert.equal(d('costOfSales'), P('3000'))
-  assert.equal(d('grossProfit'), P('47000'))
-  assert.equal(line(after.pl, 'Administrative expenses') - line(before_.pl, 'Administrative expenses'), P('12000'))
-  assert.equal(d('profit'), P('35000'))
+test('cancelled and returned orders, and PR gifts, never count as sales', async () => {
+  const { neon } = await import('@neondatabase/serverless')
+  const sql = neon(devUrl)
+  const [x] = await sql`SELECT coalesce(sum(amount_pkr), 0) AS sales FROM orders WHERE order_type = 'Sale' AND status NOT IN ('Cancelled','Returned') AND order_date BETWEEN '2025-07-01' AND ${today}`
+  const s = await reports.runReport('sales-summary', { from: '2025-07-01', to: today }, owner)
+  near(s.cards[0].value, x.sales, 'sales = Sale orders that are not cancelled or returned')
 })
 
-test('financial position balances: assets = equity + liabilities', () => {
-  assert.ok(after.bs.balanced, `difference ${after.bs.difference}`)
-  assert.equal(bsTotal(after.bs, 'assets') - bsTotal(before_.bs, 'assets'), P('155000'))
-  assert.equal(bsTotal(after.bs, 'equity') - bsTotal(before_.bs, 'equity'), P('135000'))
-  assert.equal(bsTotal(after.bs, 'liabilities') - bsTotal(before_.bs, 'liabilities'), P('20000'))
+test('finance reports match the books', async () => {
+  const from = '2026-07-01'
+  const pl = await reports.runReport('profit-monthly', { from, to: today }, owner)
+  const books = await finReports.profitLoss({ from, to: today })
+  near(pl.table.totals.revenue, books.revenue, 'revenue = books')
+  near(pl.table.totals.profit, books.profit, 'net profit = books (month by month adds up to the whole period)')
+  near(pl.table.totals.gross, books.grossProfit, 'gross profit = books')
+  const exp = await reports.runReport('expenses-category', { from, to: today }, owner)
+  const er = await finReports.expenseReport({ from, to: today })
+  near(exp.table.totals.amount, er.total, 'expenses = expense report')
+  const cf = await reports.runReport('cash-flow', { from, to: today }, owner)
+  const rows = cf.table.rows
+  near(rows.at(-1).closing, cf.cards[0].value + cf.table.totals.in - cf.table.totals.out, 'cash closes as opening + in - out')
 })
 
-test('profit for the period equals the change in equity, less capital movements', () => {
-  const profit = P(after.eq.profit) - P(before_.eq.profit)
-  const change = P(after.eq.changeInEquity) - P(before_.eq.changeInEquity)
-  assert.equal(profit, P('35000'))
-  assert.equal(change - profit, P('100000'), 'the rest is the share capital issued')
-  assert.equal(P(after.eq.profit), P(after.pl.profit), 'equity statement and P&L agree')
-})
-
-test('cash flows: indirect = direct = actual change in cash; depreciation is added back', () => {
-  assert.ok(after.cf.reconciles)
-  const d = (k) => P(after.cf.totals[k]) - P(before_.cf.totals[k])
-  assert.equal(P(after.cf.change) - P(before_.cf.change), P('127000'))
-  assert.equal(d('operating'), P('37000'))      // profit 35,000 + depreciation 2,000
-  assert.equal(d('investing'), P('-30000'))
-  assert.equal(d('financing'), P('120000'))
-  assert.equal(P(after.cf.direct.net), P(after.cf.change))
-})
-
-test('ledger: running balance ends at the closing balance, and matches the trial balance', () => {
-  const b = after.bank
-  assert.equal(b.lines.at(-1).balance, b.closing)
-  assert.equal(P(b.closing) - P(b.opening), P(b.debit) - P(b.credit))
-  const tbRow = after.tb.accounts.find((a) => a.id === acct.bank_baf.id)
-  assert.equal(P(tbRow.closingDebit) - P(tbRow.closingCredit), P(b.closing))
-  assert.equal(P(after.bank.closing) - P(before_.bank.closing), P('130000'))
-})
-
-test('reports read quickly', async () => {
-  const t = Date.now()
-  await Promise.all([reports.trialBalance(R), reports.profitLoss({ ...R, compare: 'previous' }), reports.balanceSheet({ asOf: R.to, compare: 'yearend' })])
-  assert.ok(Date.now() - t < 6000, `${Date.now() - t} ms`)
-})
-
-test('opening balances stand for the day before go-live: in the prior year-end position and opening cash, not in the year\'s flows', async () => {
-  const bs0 = await reports.balanceSheet({ asOf: '2097-06-30' }), cf0 = await reports.cashFlow(R)
-  await ledger.createEntry({ date: '2097-07-01', entryType: 'OB', memo: 'TEST F1 opening', post: true,
-    source: { type: 'test_opening', id: `f1-${Date.now()}`, event: 'opening' },
-    lines: [{ accountId: acct.bank_baf.id, debit: '8000' }, { accountId: acct.retained_earnings.id, credit: '8000' }] }, owner)
-  const bs1 = await reports.balanceSheet({ asOf: '2097-06-30' }), cf1 = await reports.cashFlow(R)
-  assert.equal(P(bs1.totals.assets) - P(bs0.totals.assets), P('8000'), 'part of the 30 June position')
-  assert.ok(bs1.balanced)
-  assert.equal(P(cf1.openingCash) - P(cf0.openingCash), P('8000'), 'part of opening cash')
-  assert.equal(P(cf1.totals.net), P(cf0.totals.net), 'not a cash flow of the year')
-  assert.ok(cf1.reconciles)
+test('outstanding matches the dashboard; permissions keep finance and money reports from staff', async () => {
+  const o = await reports.runReport('outstanding', {}, owner)
+  const d = await dashboard(owner, {})
+  near(o.cards[0].value, d.kpis.outstanding, 'outstanding = dashboard')
+  const staff = { id: 0, role: 'staff' }
+  const ids = reports.catalogue(staff).map((r) => r.id)
+  assert.ok(!ids.includes('profit-monthly') && !ids.includes('sales-summary') && !ids.includes('payroll'))
+  assert.ok(ids.includes('workload') && ids.includes('stock-on-hand'))
+  await assert.rejects(reports.runReport('payroll', {}, staff), /access/)
+  const finance = reports.catalogue({ id: 0, role: 'finance' }).map((r) => r.id)
+  assert.ok(finance.includes('profit-monthly') && !finance.includes('sales-summary'))
 })

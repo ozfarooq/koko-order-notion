@@ -32,6 +32,8 @@ const Statements      = lazy(() => import('./pages/resellers/Statements'))
 const ResellerSettings = lazy(() => import('./pages/resellers/ResellerSettings'))
 const ResellerHelp    = lazy(() => import('./pages/resellers/ResellerHelp'))
 const Help            = lazy(() => import('./pages/Help'))
+const ReportsHome     = lazy(() => import('./pages/reports/ReportsHome'))
+const ReportView      = lazy(() => import('./pages/reports/ReportView'))
 const Journals        = lazy(() => import('./pages/finance/Journals'))
 const JournalEditor   = lazy(() => import('./pages/finance/JournalEditor'))
 const EntryView       = lazy(() => import('./pages/finance/EntryView'))
@@ -193,6 +195,8 @@ export default function App() {
                 <Route path="/fashion-collage" element={<LegacyReseller to="/stock" />} />
                 <Route path="/reports/fc-inventory" element={<LegacyReseller to="/reports/inventory" />} />
                 <Route path="/reports/fc-photos" element={<LegacyReseller to="/reports/product-sheet" />} />
+                <Route path="/reports" element={<ReportsHome />} />
+                <Route path="/reports/:id" element={<ReportView />} />
 
                 <Route path="/docs/:slug" element={<Require permission="docs:read"><DocPage /></Require>} />
                 <Route path="/users" element={<Require permission="users:manage"><Users /></Require>} />

@@ -218,3 +218,7 @@ export const traxAirwayBills = (ids)       => api('/trax/airway-bills', post({ i
 export const traxDetails     = (id)        => api(`/orders/${id}/trax/details`)
 export const orderShareLink  = (id)        => api(`/orders/${id}/share-link`)
 export const publicTracking  = (token)     => api(`/public/track/${token}`)
+
+// ── Reports ──
+export const getReports = () => api('/reports')
+export const runReport  = (id, params = {}) => api(`/reports/${id}?${new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v != null)).toString()}`)

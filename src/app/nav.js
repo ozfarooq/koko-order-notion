@@ -57,6 +57,11 @@ export function buildNav({ can, user, resellers = [] }) {
     })
   }
 
+  // Reports: anyone who can open at least one (each report checks its own permission)
+  if (!isReseller && ['orders:read', 'finance:read', 'inventory:read', 'fc:money', 'dashboard:money'].some((p) => can(p))) {
+    sections.push({ title: '', root: true, items: [{ to: '/reports', label: 'Reports', icon: BarChart3 }] })
+  }
+
   if (FEATURES.finance && can('finance:read')) {
     sections.push({ title: 'Finance', items: [
       { to: '/finance', label: 'Overview', icon: LayoutDashboard, end: true },

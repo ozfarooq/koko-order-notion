@@ -218,11 +218,11 @@ export default function Layout() {
   )
 
   return (
-    <div className="flex h-[100dvh] overflow-hidden bg-canvas">
+    <div className="flex h-[100dvh] overflow-hidden bg-canvas print:block print:h-auto print:overflow-visible print:bg-white">
       {/* ── Desktop sidebar ── */}
       <motion.aside
         animate={{ width: collapsed ? 76 : 256 }} transition={{ duration: 0.3, ease }}
-        className="relative hidden flex-shrink-0 flex-col bg-sidebar text-[#F4EFF2] md:flex"
+        className="relative hidden flex-shrink-0 flex-col bg-sidebar text-[#F4EFF2] md:flex print:!hidden"
       >
         <div className={`relative flex h-16 flex-shrink-0 items-center border-b border-line bg-white dark:bg-surface ${collapsed ? 'justify-center px-2' : 'px-4'}`}>
           <Logo collapsed={collapsed} />
@@ -246,7 +246,7 @@ export default function Layout() {
       {/* ── Main column ── */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top bar */}
-        <header className="flex h-14 flex-shrink-0 items-center gap-2 border-b border-line bg-surface/80 px-3 backdrop-blur md:h-16 md:px-6">
+        <header className="flex h-14 flex-shrink-0 items-center gap-2 print:hidden border-b border-line bg-surface/80 px-3 backdrop-blur md:h-16 md:px-6">
           <div className="flex items-center gap-2 md:hidden">
             <img src="/brand/emblem.png" alt="" className="h-9 w-auto dark:hidden" />
             <img src="/brand/emblem-white.png" alt="" className="hidden h-9 w-auto dark:block" />
@@ -273,7 +273,7 @@ export default function Layout() {
           </button>
         </header>
 
-        <main className="flex-1 overflow-y-auto pb-20 md:pb-0">
+        <main className="flex-1 overflow-y-auto pb-20 md:pb-0 print:overflow-visible print:pb-0">
           <AnimatePresence mode="wait">
             <motion.div
               key={pathname}
@@ -288,7 +288,7 @@ export default function Layout() {
       </div>
 
       {/* ── Phone bottom tabs ── */}
-      <nav data-mobile-tabs className="fixed inset-x-0 bottom-0 z-40 flex border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+      <nav data-mobile-tabs className="print:hidden fixed inset-x-0 bottom-0 z-40 flex border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
         {tabs.map((t) => (
           <NavLink key={t.to} to={t.to} end={t.end}
             className={({ isActive }) => `flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${isActive ? 'text-accent' : 'text-faint'}`}>
