@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import { RefreshCw, Lock, Calendar, Shirt } from 'lucide-react'
+import { RefreshCw, Lock, Calendar, Shirt, StickyNote } from 'lucide-react'
 import { getBoard } from '../data/storage'
 import { Modal } from '../ui/kit'
 import { MEASUREMENT_FIELDS } from '../data/measurements'
@@ -57,6 +57,7 @@ function OrderCard({ order, onOpen }) {
           {first?.size ? <span className="rounded-md bg-subtle2 px-2 py-0.5 text-[11px] font-semibold text-ink-soft">{first.size}</span> : <span />}
           {order.deliveryDate && <span className="flex items-center gap-1 text-[11px] text-faint"><Calendar size={11} />{fmt(order.deliveryDate)}</span>}
         </div>
+        {order.orderNotes && <p className="mt-1.5 flex items-start gap-1 rounded-md bg-gold-50 px-1.5 py-1 text-[11px] font-medium leading-snug text-gold-700 dark:bg-gold-700/15 dark:text-gold-200"><StickyNote size={11} className="mt-px flex-shrink-0" /><span className="line-clamp-2">{order.orderNotes}</span></p>}
       </div>
     </button>
   )
@@ -108,6 +109,12 @@ function OrderPopup({ order, onClose }) {
                 </dl>
               )}
               {custom.notes && <p className="mt-2 whitespace-pre-line rounded-xl bg-subtle px-3 py-2 text-xs text-ink-soft">{custom.notes}</p>}
+            </div>
+          )}
+          {order.orderNotes && (
+            <div>
+              <p className="mb-1.5 font-label text-[11px] font-semibold uppercase tracking-wider text-muted">Notes</p>
+              <p className="whitespace-pre-line rounded-xl bg-gold-50 px-3 py-2 text-sm font-medium text-gold-700 dark:bg-gold-700/15 dark:text-gold-200">{order.orderNotes}</p>
             </div>
           )}
           <dl className="grid grid-cols-2 gap-3 border-t border-line pt-3">
