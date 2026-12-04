@@ -39,7 +39,8 @@ function sectionsFor({ can, resellers }) {
             {money && <Term k="Revenue this month">Sales orders by order date. PR / gift orders and cancelled or returned orders never count.</Term>}
             {money && <Term k="Balance outstanding">What customers still owe, with <b>Unpaid balances by age</b> lower down (0–30, 31–60, 60+ days).</Term>}
             <Term k="In progress / Due this week">Orders being made, and deliveries coming up or overdue.</Term>
-            <Term k="Best collections, sellers, sources">What sells and where customers come from (references like Walkin or Outstation).</Term>
+            <Term k="Date range">Today, yesterday, the last 7, 15 or 30 days, or your own dates; each figure is compared with the period just before.</Term>
+            <Term k="Best collections, sellers, channels">What sells in the chosen dates, and which sales channel (Studio, WhatsApp, Instagram, Shopify) the orders came through.</Term>
             <Term k="Resellers">Stock at each store, what's owed, and sales and payments by month.</Term>
           </dl>
         </>
@@ -52,7 +53,7 @@ function sectionsFor({ can, resellers }) {
           <>Click <Go to="/orders/new">New Order</Go>. Start typing the customer's name or phone: a repeat customer fills in with their details and <b>latest measurements</b>; otherwise enter a new one.</>,
           <><b>Add product</b> picks a design from the catalogue (price comes from the website; change it per line if needed). <b>+ Custom item</b> is for anything not in the catalogue.</>,
           <>Set the size and quantity. If a matching piece is already at the studio (a sample or a return), tick the box under the line to send that piece instead of stitching a new one.</>,
-          <>Fill in measurements, the delivery date, the sales channel (Studio, WhatsApp, Instagram, Shopify…) and a reference if someone referred them.</>,
+          <>Fill in measurements, the delivery date, and the sales channel (Studio, WhatsApp, Instagram, Shopify…).</>,
           <>Under <b>Payment</b>, the total adds up from the lines; enter the <b>advance paid</b> and the balance due is worked out. Save.</>,
         ]} />
       ),

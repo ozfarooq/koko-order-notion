@@ -71,7 +71,7 @@ function StatusGroup({ statusMeta, orders, onOpen, selectedIds, onToggle, defaul
                       <span className="tabular-nums font-semibold text-accent">{o.orderNumber}</span>
                       {(o.shopifyOrderNumber || o.channel) && <span className="block text-[11px] text-faint">{o.shopifyOrderNumber ? `Shopify ${o.shopifyOrderNumber}` : o.channel}</span>}
                     </td>
-                    <td className="td font-medium text-ink">{o.customer}{o.reference && <span className="ml-2 text-[11px] text-faint">{o.reference}</span>}</td>
+                    <td className="td font-medium text-ink">{o.customer}</td>
                     <td className="td max-w-xs truncate">{o.product}</td>
                     <td className="td whitespace-nowrap">{fmtDate(o.deliveryDate)}</td>
                     <td className="td whitespace-nowrap font-medium text-ink">{o.orderType === 'PR' ? <span className="rounded-full bg-pink-50 px-2 py-0.5 text-[11px] font-semibold text-pink-700 dark:bg-pink-950/40 dark:text-pink-300">PR / gift</span> : money(o.amount)}</td>
@@ -144,7 +144,7 @@ export default function Orders() {
     return orders.filter((o) =>
       (statusFilter === 'all' || (statusFilter === 'active' ? ACTIVE(o) : o.status === statusFilter)) &&
       (!dates || (o.orderDate && o.orderDate >= dates[0] && o.orderDate <= dates[1])) &&
-      (!q || [o.orderNumber, o.customer, o.product, o.phone, o.reference, o.shopifyOrderNumber, o.channel, o.prHandle, o.orderType === 'PR' ? 'pr gift' : ''].some((v) => (v || '').toLowerCase().includes(q))))
+      (!q || [o.orderNumber, o.customer, o.product, o.phone, o.shopifyOrderNumber, o.channel, o.prHandle, o.orderType === 'PR' ? 'pr gift' : ''].some((v) => (v || '').toLowerCase().includes(q))))
   }, [orders, query, statusFilter, dates?.[0], dates?.[1]]) // eslint-disable-line react-hooks/exhaustive-deps
   const grouped = groupByStatus(filtered)
   // Totals for the chosen period: sales only (PR / gift, cancelled and returned don't count as revenue)

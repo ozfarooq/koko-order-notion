@@ -115,7 +115,7 @@ export default function CustomerProfile() {
         <button className="btn-icon w-fit border border-line bg-surface" onClick={() => navigate('/customers')} aria-label="Back"><ArrowLeft size={16} /></button>
         <Avatar name={c.name} size="lg" />
         <div className="flex-1">
-          <p className="eyebrow">Customer{c.references.length ? ` · ${c.references.join(', ')}` : ''}</p>
+          <p className="eyebrow">Customer</p>
           <h1 className="text-2xl text-ink sm:text-[1.9rem]">{c.name}</h1>
           <p className="text-sm text-muted">Customer since {fmtDate(c.firstOrder || c.createdAt, { month: 'long', year: 'numeric' })}</p>
         </div>

@@ -78,7 +78,7 @@ export const getResellers = () => (resellersPromise ??= api('/resellers').catch(
 export const RESELLERS_CHANGED = 'koko:resellers-changed'
 export const refreshResellers = () => { resellersPromise = null; window.dispatchEvent(new Event(RESELLERS_CHANGED)); return getResellers() }
 
-export const getDashboard = () => api('/dashboard')
+export const getDashboard = (range = {}) => api(`/dashboard?${new URLSearchParams(Object.entries(range).filter(([, v]) => v)).toString()}`)
 
 export const search = (q) => api(`/search?q=${encodeURIComponent(q)}`)
 

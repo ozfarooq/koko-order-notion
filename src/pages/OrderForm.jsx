@@ -12,7 +12,6 @@ import { Field, money, Skeleton } from '../ui/kit'
 import { ease } from '../ui/motion'
 
 const today = () => new Date().toISOString().slice(0, 10)
-const REFERENCES = ['Walkin', 'Outstation', 'Usman Ahmed']
 const sameText = (a, b) => String(a || '').replace(/\s+/g, ' ').trim().toLowerCase() === String(b || '').replace(/\s+/g, ' ').trim().toLowerCase()
 let keySeq = 0
 const lineKey = () => `l${++keySeq}`
@@ -22,7 +21,7 @@ const lineKey = () => `l${++keySeq}`
 const EMPTY = {
   customerId: null, customer: '', phone: '', email: '', address: '', city: '', country: '',
   sameAddress: true, deliveryAddress: '', deliveryCity: '', deliveryCountry: '',
-  items: [], status: 'New', orderDate: today(), deliveryDate: '', channel: '', reference: '', shopifyOrderNumber: '',
+  items: [], status: 'New', orderDate: today(), deliveryDate: '', channel: '', shopifyOrderNumber: '',
   amount: '', amountManual: false, advancePaid: '', paymentNotes: '', specialInstructions: '', orderType: 'Sale', prHandle: '',
   measurements: {},
 }
@@ -105,7 +104,7 @@ export default function OrderForm() {
         sameAddress: !o.address || (sameText(o.address, o.customerAddress) && sameText(o.city, o.customerCity)),
         deliveryAddress: o.address, deliveryCity: o.city, deliveryCountry: o.country,
         items, status: o.status, orderDate: o.orderDate || today(), deliveryDate: o.deliveryDate || '',
-        channel: o.channel || '', reference: o.reference || '', shopifyOrderNumber: o.shopifyOrderNumber || '',
+        channel: o.channel || '', shopifyOrderNumber: o.shopifyOrderNumber || '',
         amount: o.amount ?? '', amountManual: o.orderType !== 'PR' && Number(o.amount) !== subtotal, advancePaid: o.advancePaid ?? '',
         orderType: o.orderType || 'Sale', prHandle: o.prHandle || '',
         paymentNotes: o.paymentNotes, specialInstructions: o.specialInstructions, measurements: o.measurements || {},
@@ -178,7 +177,6 @@ export default function OrderForm() {
         unitPrice: l.unitPrice === '' ? null : Number(l.unitPrice), note: l.note,
       })),
       status: form.status, orderDate: form.orderDate, deliveryDate: form.deliveryDate,
-      reference: form.reference,
       ...(form.channel ? { channel: form.channel, shopifyOrderNumber: form.channel === 'Shopify' ? form.shopifyOrderNumber : '' } : {}),
       orderType: form.orderType, prHandle: isPR ? form.prHandle : '',
       stockPieceIds,
@@ -386,10 +384,6 @@ export default function OrderForm() {
               <Field label="Order date"><input type="date" className="input" value={form.orderDate} onChange={set('orderDate')} /></Field>
               <Field label="Delivery date"><input type="date" className="input" value={form.deliveryDate} onChange={set('deliveryDate')} /></Field>
             </div>
-            <Field label="Reference" hint="Optional: who referred them, or a note like Outstation">
-              <input className="input" list="refs" value={form.reference} onChange={set('reference')} placeholder="Usman Ahmed, Outstation…" />
-              <datalist id="refs">{REFERENCES.map((r) => <option key={r} value={r} />)}</datalist>
-            </Field>
           </section>
 
           {isPR ? (

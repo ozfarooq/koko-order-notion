@@ -45,80 +45,160 @@ function Bars({ rows, value, label, right, tone = 'bg-plum-500' }) {
   )
 }
 
-function ChartTip({ active, payload, label, showMoney }) {
+// ── Date range, as on Shopify ────────────────────────────────────────────
+const pkToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' })
+const shift = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10)
+const PRESETS = [
+  { key: 'today', label: 'Today', range: (t) => ({ from: t, to: t }) },
+  { key: 'yesterday', label: 'Yesterday', range: (t) => ({ from: shift(t, -1), to: shift(t, -1) }) },
+  { key: '7', label: 'Last 7 days', range: (t) => ({ from: shift(t, -6), to: t }) },
+  { key: '15', label: 'Last 15 days', range: (t) => ({ from: shift(t, -14), to: t }) },
+  { key: '30', label: 'Last 30 days', range: (t) => ({ from: shift(t, -29), to: t }) },
+  { key: 'custom', label: 'Custom' },
+]
+const PREF = 'koko-dashboard-range'
+const readPref = () => { try { return JSON.parse(localStorage.getItem(PREF)) || null } catch { return null } }
+const savePref = (v) => { try { localStorage.setItem(PREF, JSON.stringify(v)) } catch { /* private mode */ } }
+const dayLabel = (d, opts = { day: 'numeric', month: 'short' }) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-PK', { ...opts, timeZone: 'UTC' })
+const rangeLabel = (r) => (r.from === r.to ? dayLabel(r.from, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : `${dayLabel(r.from)} – ${dayLabel(r.to, { day: 'numeric', month: 'short', year: 'numeric' })}`)
+const change = (now, before) => (before ? Math.round(((now - before) / before) * 100) : now ? null : 0)
+
+function RangePicker({ preset, custom, onPreset, onCustom }) {
+  return (
+    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+      <div className="no-scrollbar flex min-w-0 max-w-full gap-1 overflow-x-auto rounded-xl border border-line bg-surface p-1">
+        {PRESETS.map((p) => (
+          <button key={p.key} onClick={() => onPreset(p.key)}
+            className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition ${preset === p.key ? 'bg-plum-700 text-white shadow-sm' : 'text-muted hover:bg-subtle hover:text-ink'}`}>
+            {p.label}
+          </button>
+        ))}
+      </div>
+      {preset === 'custom' && (
+        <div className="flex items-center gap-2 text-xs">
+          <input type="date" className="input w-auto py-1.5" value={custom.from} max={custom.to || undefined} onChange={(e) => onCustom({ ...custom, from: e.target.value })} />
+          <span className="text-muted">to</span>
+          <input type="date" className="input w-auto py-1.5" value={custom.to} min={custom.from || undefined} max={pkToday()} onChange={(e) => onCustom({ ...custom, to: e.target.value })} />
+        </div>
+      )}
+    </div>
+  )
+}
+
+// A figure for the chosen dates, with the change against the period before (Shopify style)
+function Metric({ label, value, before, isMoney, note }) {
+  const c = change(value || 0, before || 0)
+  const up = c != null && c > 0, down = c != null && c < 0
+  return (
+    <motion.div variants={listItem} className="card p-4">
+      <p className="text-xs font-medium text-muted">{label}</p>
+      <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
+        <p className="font-display text-lg font-semibold tabular-nums text-ink sm:text-2xl">{isMoney ? money(value) : (value || 0).toLocaleString()}</p>
+        {c != null && c !== 0 && (
+          <span className={`flex items-center gap-0.5 text-xs font-semibold ${up ? 'text-emerald-600' : down ? 'text-rose-600' : 'text-muted'}`}>
+            {up ? <TrendingUp size={12} /> : <TrendingDown size={12} />}{Math.abs(c)}%
+          </span>
+        )}
+      </div>
+      <p className="mt-0.5 text-[11px] text-faint">{note ?? `${isMoney ? money(before) : (before || 0).toLocaleString()} the period before`}</p>
+    </motion.div>
+  )
+}
+
+function ChartTip({ active, payload, showMoney, byDay }) {
   if (!active || !payload?.length) return null
   const p = payload[0].payload
+  const when = (d) => (d ? (byDay ? dayLabel(d, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : new Date(`${d}-01T00:00:00Z`).toLocaleDateString('en-PK', { month: 'long', year: 'numeric', timeZone: 'UTC' })) : '')
   return (
     <div className="rounded-lg border border-line bg-surface px-3 py-2 text-xs shadow-lg">
-      <p className="font-semibold text-ink">{new Date(`${label}-01`).toLocaleDateString('en-PK', { month: 'long', year: 'numeric' })}</p>
-      {showMoney && <p className="text-plum-700 dark:text-plum-300">Revenue {money(p.revenue)}</p>}
-      {showMoney && <p className="text-gold-600">Collected {money(p.collected)}</p>}
-      <p className="text-muted">{p.orders} order{p.orders === 1 ? '' : 's'}</p>
+      <p className="font-semibold text-ink">{when(p.at)}</p>
+      <p className="text-plum-700 dark:text-plum-300">{showMoney ? `${money(p.sales)} · ` : ''}{p.orders} order{p.orders === 1 ? '' : 's'}</p>
+      {p.prevAt && <p className="mt-1 text-muted">{when(p.prevAt)}: {showMoney ? `${money(p.prevSales)} · ` : ''}{p.prevOrders} order{p.prevOrders === 1 ? '' : 's'}</p>}
     </div>
   )
 }
 
 export default function Dashboard() {
+  const saved = readPref()
+  const [preset, setPreset] = useState(saved?.preset || '30')
+  const [custom, setCustom] = useState(saved?.custom || { from: shift(pkToday(), -29), to: pkToday() })
   const [d, setD] = useState(null)
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(false)
+  const range = preset === 'custom' ? custom : PRESETS.find((p) => p.key === preset).range(pkToday())
   const load = useCallback(() => {
+    if (!range.from || !range.to) return
     setLoading(true)
-    getDashboard().then((x) => { setD(x); setError(null) }).catch((e) => setError(e.message)).finally(() => setLoading(false))
-  }, [])
+    getDashboard(range).then((x) => { setD(x); setError(null) }).catch((e) => setError(e.message)).finally(() => setLoading(false))
+  }, [range.from, range.to]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load() }, [load])
+  useEffect(() => { savePref({ preset, custom }) }, [preset, custom])
 
   const k = d?.kpis
-  const delta = k && k.revenueLastMonth ? Math.round(((k.revenueThisMonth - k.revenueLastMonth) / k.revenueLastMonth) * 100) : null
+  const now = d?.period, before = d?.previous
+  const byDay = d?.range.bucket === 'day'
   const statusRows = d ? Object.keys(STATUS_HEX).map((s) => ({ status: s, n: d.statuses[s] || 0 })).filter((r) => r.n > 0) : []
   const agingTotal = d ? d.aging.reduce((s, a) => s + (a.amount || 0), 0) : 0
+  const tick = (v) => (byDay ? dayLabel(v) : monthShort(v))
+  const span = d ? rangeLabel(d.range) : ''
+  const prevSpan = d ? rangeLabel({ from: d.range.prevFrom, to: d.range.prevTo }) : ''
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
       <PageHeader eyebrow={d ? fmtDate(d.today, { weekday: 'long', day: 'numeric', month: 'long' }) : 'Overview'} title="Dashboard" icon={LayoutDashboard}
         subtitle="How Koko Atelier is doing at a glance"
         actions={<button className="btn-secondary" onClick={load} disabled={loading}><RefreshCw size={14} className={loading ? 'animate-spin' : ''} />Refresh</button>} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <RangePicker preset={preset} custom={custom} onPreset={setPreset} onCustom={setCustom} />
+        {d && <p className="text-xs text-muted">{span} <span className="text-faint">· compared with {prevSpan}</span></p>}
+      </div>
       <ErrorBanner onRetry={load}>{error}</ErrorBanner>
 
       {!d ? <><SkeletonCards /><div className="grid gap-4 lg:grid-cols-3"><Skeleton className="h-80 lg:col-span-2" /><Skeleton className="h-80" /></div></> : (
-        <motion.div variants={listParent} initial="hidden" animate="show" className="space-y-6">
+        <motion.div variants={listParent} initial="hidden" animate="show" className={`space-y-6 transition-opacity ${loading ? 'opacity-60' : ''}`}>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {d.showMoney
-              ? <StatCard label="Revenue this month" value={k.revenueThisMonth} prefix="PKR " tone="plum" icon={delta != null && delta < 0 ? TrendingDown : TrendingUp}
-                  sub={(delta == null ? `${k.ordersThisMonth} orders` : `${delta >= 0 ? '+' : ''}${delta}% vs last month · ${k.ordersThisMonth} orders`)
-                    + (k.prThisMonth ? ` · ${k.prThisMonth} PR gift${k.prThisMonth === 1 ? '' : 's'} (${money(k.prValueThisMonth)}) not included` : '')} />
-              : <StatCard label="Orders this month" value={k.ordersThisMonth} tone="plum" icon={TrendingUp} sub={`${k.ordersLastMonth} last month`} />}
-            {d.showMoney
-              ? <StatCard label="Balance outstanding" value={k.outstanding} prefix="PKR " tone={k.outstanding ? 'red' : 'green'} icon={Wallet} sub={k.owingOrders ? `${k.owingOrders} order${k.owingOrders === 1 ? '' : 's'} owe` : 'Everyone has paid'} />
-              : <StatCard label="Orders with balance" value={k.owingOrders} tone="red" icon={Wallet} />}
-            <StatCard label="In progress" value={k.inProgress} icon={Scissors} sub="New, tailoring, ready, out for delivery" />
-            <StatCard label="Due this week" value={k.dueThisWeek} tone={k.overdue ? 'orange' : 'gold'} icon={k.overdue ? AlertTriangle : CalendarClock} sub={k.overdue ? `${k.overdue} overdue` : 'Nothing overdue'} />
+            {d.showMoney && <Metric label="Sales" value={now.sales} before={before.sales} isMoney />}
+            <Metric label="Orders" value={now.orders} before={before.orders} />
+            {d.showMoney && <Metric label="Average order value" value={now.averageOrder} before={before.averageOrder} isMoney />}
+            {d.showMoney && <Metric label="Money received" value={now.collected} before={before.collected} isMoney />}
+            {!d.showMoney && <Metric label="PR gifts sent" value={now.pr} before={before.pr} />}
+          </div>
+          {d.showMoney && now.pr > 0 && <p className="-mt-3 text-xs text-muted">{now.pr} PR gift{now.pr === 1 ? '' : 's'} ({money(now.prValue)}) sent in these dates, not counted as sales.</p>}
+
+          <div>
+            <p className="mb-2 font-label text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">Right now</p>
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+              {d.showMoney
+                ? <StatCard label="Balance outstanding" value={k.outstanding} prefix="PKR " tone={k.outstanding ? 'red' : 'green'} icon={Wallet} sub={k.owingOrders ? `${k.owingOrders} order${k.owingOrders === 1 ? '' : 's'} owe` : 'Everyone has paid'} />
+                : <StatCard label="Orders with balance" value={k.owingOrders} tone="red" icon={Wallet} />}
+              <StatCard label="In progress" value={k.inProgress} icon={Scissors} sub="New, tailoring, ready, out for delivery" />
+              <StatCard label="Due this week" value={k.dueThisWeek} tone={k.overdue ? 'orange' : 'gold'} icon={k.overdue ? AlertTriangle : CalendarClock} sub={k.overdue ? `${k.overdue} overdue` : 'Nothing overdue'} />
+            </div>
           </div>
 
           <div className="grid gap-4 lg:grid-cols-3">
-            <Panel title={d.showMoney ? 'Revenue' : 'Orders'} sub="Last 12 months, by order date" className="lg:col-span-2">
+            <Panel title={d.showMoney ? 'Sales over time' : 'Orders over time'} sub={`${span}, by order date · dashed line = ${prevSpan}`} className="lg:col-span-2">
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={d.months} margin={{ top: 4, right: 4, left: -12, bottom: 0 }}>
+                  <AreaChart data={d.series} margin={{ top: 4, right: 4, left: -12, bottom: 0 }}>
                     <defs>
                       <linearGradient id="rev" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#7B2D45" stopOpacity={0.35} /><stop offset="100%" stopColor="#7B2D45" stopOpacity={0} /></linearGradient>
-                      <linearGradient id="col" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#C9A96E" stopOpacity={0.45} /><stop offset="100%" stopColor="#C9A96E" stopOpacity={0} /></linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" stroke="currentColor" className="text-line" vertical={false} />
-                    <XAxis dataKey="month" tickFormatter={monthShort} tick={{ fontSize: 11, fill: 'currentColor' }} className="text-faint" axisLine={false} tickLine={false} />
+                    <XAxis dataKey="at" tickFormatter={tick} minTickGap={24} tick={{ fontSize: 11, fill: 'currentColor' }} className="text-faint" axisLine={false} tickLine={false} />
                     <YAxis tickFormatter={compact} tick={{ fontSize: 11, fill: 'currentColor' }} className="text-faint" axisLine={false} tickLine={false} allowDecimals={false} />
-                    <Tooltip content={<ChartTip showMoney={d.showMoney} />} />
-                    {d.showMoney && <Area type="monotone" dataKey="collected" stroke="#B8A487" strokeWidth={2} fill="url(#col)" />}
-                    <Area type="monotone" dataKey={d.showMoney ? 'revenue' : 'orders'} stroke="#7B2D45" strokeWidth={2.5} fill="url(#rev)" />
+                    <Tooltip content={<ChartTip showMoney={d.showMoney} byDay={byDay} />} />
+                    <Area type="monotone" dataKey={d.showMoney ? 'prevSales' : 'prevOrders'} stroke="#B8A487" strokeWidth={1.75} strokeDasharray="5 4" fill="none" isAnimationActive={false} />
+                    <Area type="monotone" dataKey={d.showMoney ? 'sales' : 'orders'} stroke="#7B2D45" strokeWidth={2.5} fill="url(#rev)" isAnimationActive={false} />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
             </Panel>
 
-            <Panel title="Orders by status" sub="All orders">
+            <Panel title="Orders by status" sub={`Orders placed ${span}`}>
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={statusRows} layout="vertical" margin={{ top: 0, right: 12, left: 0, bottom: 0 }}>
+                  <BarChart data={statusRows} layout="vertical" margin={{ top: 0, right: 36, left: 0, bottom: 0 }}>
                     <XAxis type="number" hide allowDecimals={false} />
                     <YAxis type="category" dataKey="status" width={110} tick={{ fontSize: 11, fill: 'currentColor' }} className="text-muted" axisLine={false} tickLine={false} />
                     <Tooltip cursor={{ fill: 'rgba(216,195,165,0.25)' }} formatter={(v) => [`${v} orders`, '']} separator="" />
@@ -170,10 +250,10 @@ export default function Dashboard() {
           </div>
 
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            <Panel title="Best collections" sub="Pieces sold, all time">
+            <Panel title="Best collections" sub={`Pieces sold, ${span}`}>
               <Bars rows={d.collections} value={(r) => r.pieces} label={(r) => r.name} right={(r) => `${r.pieces} pcs${d.showMoney ? ` · ${money(r.revenue)}` : ''}`} />
             </Panel>
-            <Panel title="Best sellers" sub="Top products by pieces sold">
+            <Panel title="Best sellers" sub={`Top products by pieces sold, ${span}`}>
               <ul className="space-y-2.5">
                 {d.products.map((p, i) => (
                   <li key={p.id}>
@@ -187,8 +267,10 @@ export default function Dashboard() {
                 ))}
               </ul>
             </Panel>
-            <Panel title="Where sales come from" sub="Orders by reference">
-              <Bars rows={d.references} value={(r) => r.orders} label={(r) => r.name} right={(r) => `${r.orders} order${r.orders === 1 ? '' : 's'}`} tone="bg-gold-400" />
+            <Panel title="Sales by channel" sub={`Where orders were placed, ${span}`}>
+              {d.channels.length === 0 ? <p className="py-6 text-center text-sm text-muted">No sales in these dates.</p>
+                : <Bars rows={d.channels} value={(r) => (d.showMoney ? r.revenue : r.orders)} label={(r) => r.name}
+                    right={(r) => `${r.orders} order${r.orders === 1 ? '' : 's'}${d.showMoney ? ` · ${money(r.revenue)}` : ''}`} tone="bg-gold-400" />}
             </Panel>
           </div>
 

@@ -138,7 +138,7 @@ export default function OrderDetail() {
               : <span className="rounded-full bg-subtle2 px-2 py-0.5 text-xs font-semibold text-muted">Shopify {order.shopifyOrderNumber}</span>)}
           </div>
           <p className="mt-1 text-sm text-muted">
-            {order.customer} · ordered {fmtDate(order.orderDate)}{order.reference && ` · ${order.reference}`}
+            {order.customer} · ordered {fmtDate(order.orderDate)}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

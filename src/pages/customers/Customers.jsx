@@ -72,7 +72,7 @@ export default function Customers() {
             <motion.tbody variants={listParent} initial="hidden" animate="show" className="divide-y divide-line">
               {customers.map((c) => (
                 <motion.tr key={c.id} variants={listItem} onClick={() => navigate(`/customers/${c.id}`)} className="cursor-pointer transition hover:bg-plum-50/50 dark:hover:bg-plum-900/20">
-                  <td className="td"><div className="flex items-center gap-3"><Avatar name={c.name} /><div className="min-w-0"><p className="truncate font-medium text-ink">{c.name}</p>{c.references.length > 0 && <p className="truncate text-[11px] text-faint">{c.references.join(', ')}</p>}</div></div></td>
+                  <td className="td"><div className="flex items-center gap-3"><Avatar name={c.name} /><div className="min-w-0"><p className="truncate font-medium text-ink">{c.name}</p></div></div></td>
                   <td className="td text-xs"><p>{c.phone || '—'}</p><p className="text-faint">{c.city}</p></td>
                   <td className="td font-semibold text-ink">{c.orderCount}</td>
                   <td className="td whitespace-nowrap font-medium text-ink">{money(c.totalSpend)}</td>
