@@ -37,11 +37,21 @@ export function BoardCard({ order, dragging, overlay }) {
           <span className={`flex items-center gap-1 ${overdue(order) ? 'font-semibold text-rose-600' : 'text-faint'}`}><Calendar size={11} />{fmtShort(order.deliveryDate)}</span>
         )}
       </div>
-      {order.balanceDue > 0 && (
-        <span className="mt-1.5 inline-block rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-semibold text-orange-700 dark:bg-orange-950/40 dark:text-orange-300">Due {money(order.balanceDue)}</span>
-      )}
+      <PaymentBadge order={order} />
     </div>
   )
+}
+
+// Fully paid in green; part of the upfront paid in orange; nothing paid in red (risky to deliver).
+// PR gifts (no amount), cancelled and returned orders show none.
+function PaymentBadge({ order }) {
+  if (!(order.amount > 0) || ['Cancelled', 'Returned'].includes(order.status)) return null
+  const [tone, text] = order.balanceDue <= 0
+    ? ['bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300', 'Fully paid']
+    : order.advancePaid > 0
+      ? ['bg-orange-50 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300', `Due ${money(order.balanceDue)}`]
+      : ['bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300', `Nothing paid · Due ${money(order.balanceDue)}`]
+  return <span className={`mt-1.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${tone}`}>{text}</span>
 }
 
 function DraggableCard({ order, onOpen, disabled }) {
