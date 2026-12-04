@@ -135,6 +135,7 @@
 /* Print styles for report pages — always print in light colours */
 @media print {
   body.printing-report { background: #fff !important; }
+  body.printing-report > #root { display: block !important; }
   body.printing-report,
   body.printing-report #root,
   body.printing-report #root > *,

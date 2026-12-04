@@ -74,6 +74,11 @@ export default function ReportView() {
   const [sort, setSort] = useState(null)
 
   useEffect(() => { getReports().then(setCatalog).catch((e) => setError(e.message)) }, [])
+  // Printing (the button or Ctrl+P) shows the report page instead of the order PDF template's print area
+  useEffect(() => {
+    document.body.classList.add('printing-report')
+    return () => document.body.classList.remove('printing-report')
+  }, [])
   const meta = catalog?.reports.find((x) => x.id === id)
   const opts = catalog?.options || {}
   const has = (k) => meta?.filters.includes(k)
