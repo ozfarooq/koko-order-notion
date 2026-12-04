@@ -219,7 +219,7 @@ export default function Orders() {
 
       {loading ? <SkeletonCards /> : (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatCard label="All orders" value={orders.length} icon={Package} />
+          <StatCard label="All orders" value={orders.filter((o) => o.status !== 'Cancelled').length} icon={Package} sub={orders.some((o) => o.status === 'Cancelled') ? `Not counting ${orders.filter((o) => o.status === 'Cancelled').length} cancelled` : undefined} />
           <StatCard label="In progress" value={active.length} tone="plum" icon={TrendingUp} />
           <StatCard label="Due this week" value={dueSoon} tone="gold" icon={CalendarClock} />
           <StatCard label="Balance outstanding" value={outstanding} prefix="PKR " tone={outstanding > 0 ? "red" : "green"} icon={Wallet} />
