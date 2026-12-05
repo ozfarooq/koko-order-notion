@@ -38,6 +38,7 @@ globalThis.fetch = async (url, init = {}) => {
     case '/api/charges_calculate': return json({ status: 0, information: { charges: { total_charges: 300, gst: 48, net_payable: 1000 }, chargeable_weight: 1 } })
     case '/api/shipment/book': {
       if (!body.consignee_phone_number_1) return json({ status: 1, message: 'Error(s) in Input', errors: { consignee_phone_number_1: ['Phone is required'] } })
+      if (body.amount === 0 && !(body.parcel_value > 0)) return json({ status: 1, message: 'Parcel value is required when collection amount is zero, and should be greater then 0' })
       // Like the live Reimbursement account: Prepaid refused with no field named
       if (refusePrepaid && body.payment_mode_id === 4) return json({ status: 1, message: 'Error(s) in Input' })
       return json({ status: 0, message: 'Shipment has been Booked!', 'tracking number': String(++nextTracking) })
@@ -128,7 +129,7 @@ test('booking body: COD for the balance due, the spreadsheet defaults, the studi
 test('nothing left to pay books as Prepaid with amount 0; the customer email is used', async () => {
   await trax.book(prepaid.id, {}, owner)
   const b = sent.findLast((x) => x.path === '/api/shipment/book').body
-  assert.equal(b.amount, 0); assert.equal(b.payment_mode_id, 4)
+  assert.equal(b.amount, 0); assert.equal(b.payment_mode_id, 4); assert.equal(b.parcel_value, 9000)
   assert.equal(b.consignee_email_address, 'buyer@example.test')
 })
 
