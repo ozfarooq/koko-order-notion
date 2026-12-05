@@ -25,6 +25,7 @@ const sent = []
 let collected = new Set(), nextTracking = 22300000000000 + Math.floor(Math.random() * 1e9)
 const pdfFor = async (t) => { const d = await PDFDocument.create(); d.addPage([300, 200]); d.setTitle(`AWB ${t}`); return Buffer.from(await d.save()) }
 const json = (b) => new Response(JSON.stringify(b), { status: 200, headers: { 'content-type': 'application/json' } })
+let refusePrepaid = false
 const realFetch = globalThis.fetch
 globalThis.fetch = async (url, init = {}) => {
   const u = new URL(url)
@@ -37,6 +38,8 @@ globalThis.fetch = async (url, init = {}) => {
     case '/api/charges_calculate': return json({ status: 0, information: { charges: { total_charges: 300, gst: 48, net_payable: 1000 }, chargeable_weight: 1 } })
     case '/api/shipment/book': {
       if (!body.consignee_phone_number_1) return json({ status: 1, message: 'Error(s) in Input', errors: { consignee_phone_number_1: ['Phone is required'] } })
+      // Like the live Reimbursement account: Prepaid refused with no field named
+      if (refusePrepaid && body.payment_mode_id === 4) return json({ status: 1, message: 'Error(s) in Input' })
       return json({ status: 0, message: 'Shipment has been Booked!', 'tracking number': String(++nextTracking) })
     }
     case '/api/shipment/air_waybill':
@@ -127,6 +130,19 @@ test('nothing left to pay books as Prepaid with amount 0; the customer email is 
   const b = sent.findLast((x) => x.path === '/api/shipment/book').body
   assert.equal(b.amount, 0); assert.equal(b.payment_mode_id, 4)
   assert.equal(b.consignee_email_address, 'buyer@example.test')
+})
+
+test('Trax refusing Prepaid (bare "Error(s) in Input") books again as COD for nothing to collect', async () => {
+  const o = await db.createOrder({ customer: `TEST TraxBook ${RUN} pp2`, channel: 'Studio', orderDate: TODAY, phone: '03001112229', address: 'Mall Road', city: 'Lahore',
+    items: [{ productId: product.id, size: 'M', quantity: 1, unitPrice: 9000 }], amount: 9000, advancePaid: 9000 }, owner)
+  refusePrepaid = true
+  try {
+    const before = sent.length
+    const r = await trax.book(o.id, {}, owner)
+    const tries = sent.slice(before).filter((x) => x.path === '/api/shipment/book').map((x) => x.body)
+    assert.deepEqual(tries.map((t) => [t.payment_mode_id, t.amount]), [[4, 0], [1, 0]])
+    assert.ok(r.trackingNumber)
+  } finally { refusePrepaid = false }
 })
 
 test('refuses: already booked, abroad, a city Trax does not reach by Rush', async () => {
