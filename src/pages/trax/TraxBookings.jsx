@@ -24,7 +24,7 @@ export default function TraxBookings() {
 
   const counts = useMemo(() => Object.fromEntries(STAGES.map((s) => [s, (rows || []).filter((r) => r.stage === s).length])), [rows])
   const shown = (rows || []).filter((r) => (stage === 'all' || r.stage === stage)
-    && (pay === 'all' || (pay === 'paid' ? r.paidIn : !r.paidIn && r.stage === 'Delivered'))
+    && (pay === 'all' || (pay === 'paid' ? r.paidIn && !r.prepaid : !r.paidIn && !r.prepaid && r.stage === 'Delivered'))
     && (!q || `${r.orderNumber} ${r.customer} ${r.trackingNumber} ${r.city}`.toLowerCase().includes(q.toLowerCase())))
   const total = (k) => shown.reduce((t, r) => t + (Number(r[k]) || 0), 0)
   const toggle = (id) => setPicked((p) => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n })
@@ -96,10 +96,16 @@ export default function TraxBookings() {
                     {r.bookedWeight ?? '—'}{r.traxWeight != null && r.traxWeight !== r.bookedWeight && <span className={r.traxWeight > r.bookedWeight ? ' font-semibold text-rose-600' : ''}> → {r.traxWeight}</span>} kg
                   </td>
                   {money && <>
-                    <td className="td whitespace-nowrap text-right tabular-nums">{r.collect ? pkr(r.collect) : <span className="text-faint">Prepaid</span>}</td>
+                    <td className="td whitespace-nowrap text-right tabular-nums">{r.collect ? pkr(r.collect) : <span className="text-faint">{r.stage === 'Returned' ? 'Returned' : 'Prepaid'}</span>}</td>
                     <td className="td whitespace-nowrap text-right tabular-nums">{pkr(r.charges)}{r.charges != null && !r.chargesFinal && <p className="text-[10px] text-faint">estimate</p>}</td>
-                    <td className="td whitespace-nowrap text-right tabular-nums">{pkr(r.expected)}</td>
-                    <td className="td whitespace-nowrap">{r.paidIn
+                    <td className="td whitespace-nowrap text-right tabular-nums">{r.prepaid
+                      ? (r.charges != null ? <span className="text-muted">−{pkr(r.charges)}<span className="block text-[10px] text-faint">charges</span></span> : '—')
+                      : pkr(r.expected)}</td>
+                    <td className="td whitespace-nowrap">{r.prepaid && r.stage !== 'Cancelled'
+                      ? (r.chargedIn
+                        ? <Link to={`/trax/payments?payout=${r.chargedIn.paymentId}`} className="text-xs font-semibold text-muted hover:underline">Charges taken #{r.chargedIn.paymentId}<span className="block font-normal text-faint">{day(r.chargedIn.paidAt)}</span></Link>
+                        : <span className="text-xs text-muted" title="Prepaid: Trax collects nothing, and takes its charges from a later COD payout">Charges to be taken</span>)
+                      : r.paidIn
                       ? <Link to={`/trax/payments?payout=${r.paidIn.paymentId}`} className="text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-300">Paid #{r.paidIn.paymentId}<span className="block font-normal text-muted">{day(r.paidIn.paidAt)}</span></Link>
                       : r.stage === 'Delivered' ? <span className="text-xs font-semibold text-amber-700 dark:text-amber-300">Awaiting payout</span> : <span className="text-xs text-faint">—</span>}</td>
                   </>}
