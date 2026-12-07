@@ -99,6 +99,15 @@ export function buildNav({ can, user, resellers = [] }) {
     ] })
   }
 
+  // Courier: Trax parcels and payouts, after Finance
+  if (!isReseller && can('orders:read')) {
+    sections.push({ title: 'Courier (Trax)', base: '/trax', items: [
+      { to: '/trax', label: 'Overview', icon: LayoutDashboard, end: true, when: can('dashboard:money') },
+      { to: '/trax/bookings', label: 'Bookings', icon: Truck },
+      { to: '/trax/payments', label: 'Payments', icon: Wallet, when: can('dashboard:money') },
+    ].filter((i) => i.when !== false) })
+  }
+
   if (can('users:manage')) {
     sections.push({ title: 'Admin', items: [
       { to: '/users', label: 'Users', icon: Users },

@@ -215,6 +215,13 @@ export const traxRefresh     = (id)        => api(`/orders/${id}/trax/refresh`, 
 export const traxRefreshAll  = ()          => api('/trax/refresh', post())
 export const traxAirwayBill  = (id)        => api(`/orders/${id}/trax/airway-bill`)
 export const traxAirwayBills = (ids)       => api('/trax/airway-bills', post({ ids }))
+// Trax management screens
+export const getTraxOverview  = ()    => api('/trax/overview')
+export const getTraxBookings  = ()    => api('/trax/bookings')
+export const getTraxPayouts   = ()    => api('/trax/payouts')
+export const getTraxPayout    = (id)  => api(`/trax/payouts/${id}`)
+export const addTraxPayouts   = (body) => api('/trax/payouts', post(body))
+export const syncTrax         = ()    => api('/trax/sync', post())
 export const traxDetails     = (id)        => api(`/orders/${id}/trax/details`)
 export const orderShareLink  = (id)        => api(`/orders/${id}/share-link`)
 export const publicTracking  = (token)     => api(`/public/track/${token}`)
