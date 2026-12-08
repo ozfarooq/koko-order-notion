@@ -107,9 +107,10 @@ function ConnectionCheck({ courier }) {
       <button className="btn-secondary px-3 py-1.5 text-xs" onClick={run} disabled={busy}>{busy ? <Loader2 size={13} className="animate-spin" /> : <Activity size={13} />}{busy ? 'Checking…' : 'Check connection'}</button>
       {r && (r.error ? <p className="mt-2 text-xs text-rose-600">{r.error}</p> : (
         <div className="mt-2 space-y-1 rounded-lg bg-subtle p-3 font-mono text-[11px]">
-          <p className="text-muted">Server region <span className="text-ink">{r.region}</span> · connects from IP <span className="font-semibold text-ink">{r.outboundIp || 'unknown'}</span></p>
+          <p className="text-muted">Server region <span className="text-ink">{r.region}</span> · connects from IP <span className="font-semibold text-ink">{r.outboundIp || 'unknown'}</span> · Node <span className="text-ink">{r.node}</span> · OpenSSL <span className="text-ink">{r.openssl}</span></p>
           {line(courier.name, !!r.trax?.connect?.ok, step(r.trax))}
-          {r.trax?.handshake && line('Secure handshake', r.trax.handshake.ok, r.trax.handshake.ok ? `done in ${r.trax.handshake.ms} ms${r.trax.handshake.protocol ? ` (${r.trax.handshake.protocol})` : ''}` : r.trax.handshake.error)}
+          {r.trax?.handshakeDefault && line('Handshake, Node default', r.trax.handshakeDefault.ok, r.trax.handshakeDefault.ok ? `done in ${r.trax.handshakeDefault.ms} ms` : `${r.trax.handshakeDefault.error} (not used for ${courier.name})`)}
+          {r.trax?.handshake && line(`Handshake, as the CRM calls ${courier.name}`, r.trax.handshake.ok, r.trax.handshake.ok ? `done in ${r.trax.handshake.ms} ms${r.trax.handshake.protocol ? ` (${r.trax.handshake.protocol})` : ''}` : r.trax.handshake.error)}
           {r.api && line(`${courier.name} API`, r.api.ok, r.api.ok ? `answering (${r.api.cities} cities, ${r.api.ms} ms)` : `${r.api.error} after ${r.api.ms} ms`)}
           {line('Control (google.com)', !!r.control?.connect?.ok, step(r.control))}
           {!r.trax?.connect?.ok && r.control?.connect?.ok && <p className="pt-1 font-sans text-xs text-amber-700 dark:text-amber-300">The server reaches the internet but not {courier.name}: {courier.name}'s firewall is blocking it. Ask {courier.name} support to allow IP {r.outboundIp || '(shown above)'}.</p>}
