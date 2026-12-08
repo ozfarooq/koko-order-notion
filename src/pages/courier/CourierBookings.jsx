@@ -9,6 +9,9 @@ import { PageHeader, Segmented, SkeletonRows, EmptyState } from '../../ui/kit'
 import { printAirwayBills } from '../orders/CourierBooking'
 import { STAGES, StageBadge, statusShort, pkr, day, SyncButton, toExcel, payoutLink, CourierPicker, useCourierFilter } from './shared'
 
+// One row per parcel: an order can have more than one (sent again after a return), so the order id isn't unique
+const rowKey = (r) => `${r.courier}|${r.trackingNumber}`
+
 export default function CourierBookings() {
   const { can } = useAuth()
   const money = can('dashboard:money')
@@ -40,7 +43,7 @@ export default function CourierBookings() {
     <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6 lg:p-8">
       <PageHeader eyebrow="Courier" title="Bookings" icon={Truck} subtitle={rows ? `${rows.length} parcel${rows.length === 1 ? '' : 's'} with a courier tracking number` : ''}
         actions={<>
-          {picked.size > 0 && <button className="btn-secondary" onClick={() => printAirwayBills([...picked])}><Printer size={15} />Print {picked.size} airway bill{picked.size === 1 ? '' : 's'}</button>}
+          {picked.size > 0 && <button className="btn-secondary" onClick={() => printAirwayBills([...new Set((rows || []).filter((r) => picked.has(rowKey(r))).map((r) => r.id))])}><Printer size={15} />Print {picked.size} airway bill{picked.size === 1 ? '' : 's'}</button>}
           <button className="btn-secondary" onClick={excel} disabled={!shown.length}><FileSpreadsheet size={15} />Excel</button>
           <CourierPicker />
           <SyncButton onDone={load} />
@@ -59,7 +62,7 @@ export default function CourierBookings() {
         {/* Phone: cards */}
         <div className="space-y-2 md:hidden">
           {shown.map((r) => (
-            <div key={r.id} className="card p-3">
+            <div key={rowKey(r)} className="card p-3">
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
                   <Link to={`/orders/${r.id}`} className="font-semibold text-accent">{r.orderNumber}</Link>
@@ -87,9 +90,9 @@ export default function CourierBookings() {
             </tr></thead>
             <tbody className="divide-y divide-line">
               {shown.map((r) => (
-                <tr key={r.id} className="hover:bg-subtle/60">
+                <tr key={rowKey(r)} className="hover:bg-subtle/60">
                   <td className="td">
-                    <button onClick={() => toggle(r.id)} aria-label="Select" className={`flex h-4 w-4 items-center justify-center rounded border ${picked.has(r.id) ? 'border-accent bg-accent text-white' : 'border-line'}`}>{picked.has(r.id) && <Check size={11} />}</button>
+                    <button onClick={() => toggle(rowKey(r))} aria-label="Select" className={`flex h-4 w-4 items-center justify-center rounded border ${picked.has(rowKey(r)) ? 'border-accent bg-accent text-white' : 'border-line'}`}>{picked.has(rowKey(r)) && <Check size={11} />}</button>
                   </td>
                   <td className="td whitespace-nowrap text-muted">{day(r.bookedAt || r.orderDate)}</td>
                   <td className="td"><Link to={`/orders/${r.id}`} className="font-semibold text-accent hover:underline">{r.orderNumber}</Link><p className="text-xs text-muted">{r.customer}{r.city ? ` · ${r.city}` : ''}</p></td>

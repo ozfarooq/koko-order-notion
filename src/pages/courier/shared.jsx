@@ -6,7 +6,7 @@ import { RefreshCw } from 'lucide-react'
 import { syncCouriers } from '../../data/storage'
 import { useCouriers } from '../orders/CourierBooking'
 
-export const STAGES = ['Awaiting pickup', 'In transit', 'Delivery problem', 'Delivered', 'Returned', 'Cancelled']
+export const STAGES = ['Awaiting pickup', 'In transit', 'Delivery problem', 'Delivered', 'Returned', 'Cancelled', 'Not tracked']
 
 const STAGE_TONE = {
   'Awaiting pickup': 'bg-gold-100 text-gold-700 dark:bg-gold-700/25 dark:text-gold-200',
