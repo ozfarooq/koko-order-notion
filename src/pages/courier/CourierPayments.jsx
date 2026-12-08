@@ -6,10 +6,12 @@ import { toast } from 'sonner'
 import { Wallet, Plus, Upload, FileSpreadsheet, AlertTriangle } from 'lucide-react'
 import { getCourierPayouts, getCourierPayout, addCourierPayouts, getCouriers } from '../../data/storage'
 import { PageHeader, StatCard, Modal, SkeletonRows, EmptyState } from '../../ui/kit'
-import { pkr, pkr2, day, SyncButton, toExcel } from './shared'
+import { pkr, pkr2, day, SyncButton, toExcel, CourierPicker, useCourierFilter } from './shared'
 
 export default function CourierPayments() {
-  const [rows, setRows] = useState(null)
+  const [all, setRows] = useState(null)
+  const [courierShown] = useCourierFilter()
+  const rows = all && (courierShown ? all.filter((r) => r.courier === courierShown) : all)
   const [params, setParams] = useSearchParams()
   const [adding, setAdding] = useState(false)
   const open = params.get('payout') ? { courier: params.get('courier') || 'trax', id: params.get('payout') } : null
@@ -27,6 +29,7 @@ export default function CourierPayments() {
       <PageHeader eyebrow="Courier" title="Payments" icon={Wallet} subtitle="What the couriers collected for you, what it kept and what reached the bank"
         actions={<>
           <button className="btn-secondary" onClick={excel} disabled={!rows?.length}><FileSpreadsheet size={15} />Excel</button>
+          <CourierPicker />
           <SyncButton onDone={load} />
           <button className="btn-primary" onClick={() => setAdding(true)}><Plus size={15} />Add past payouts</button>
         </>} />

@@ -1,8 +1,10 @@
 // Shared bits for the Courier screens (Overview, Bookings, Payments), any courier
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { RefreshCw } from 'lucide-react'
 import { syncCouriers } from '../../data/storage'
+import { useCouriers } from '../orders/CourierBooking'
 
 export const STAGES = ['Awaiting pickup', 'In transit', 'Delivery problem', 'Delivered', 'Returned', 'Cancelled']
 
@@ -52,3 +54,24 @@ export async function toExcel(name, header, rows) {
 
 // A payout's own page link (payouts are numbered per courier)
 export const payoutLink = (courier, id) => `/courier/payments?courier=${encodeURIComponent(courier)}&payout=${id}`
+
+// Which courier the Courier screens show: all, or one (?c=trax in the address, so it carries between pages)
+export function useCourierFilter() {
+  const [params, setParams] = useSearchParams()
+  const code = params.get('c') || ''
+  const set = (v) => { const n = new URLSearchParams(params); if (v) n.set('c', v); else n.delete('c'); setParams(n, { replace: true }) }
+  return [code, set, code ? `?c=${encodeURIComponent(code)}` : '']
+}
+export function CourierPicker() {
+  const couriers = useCouriers()
+  const [code, set] = useCourierFilter()
+  return (
+    <label className="flex items-center gap-2 text-sm text-muted">
+      <span className="hidden sm:inline">Courier</span>
+      <select className="input w-auto py-1.5 font-semibold text-ink" value={code} onChange={(e) => set(e.target.value)} aria-label="Courier">
+        <option value="">All couriers</option>
+        {couriers.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+      </select>
+    </label>
+  )
+}

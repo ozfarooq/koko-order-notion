@@ -326,11 +326,12 @@ export function CourierShipment({ orderId, trackingNumber, order }) {
             </p>
           )}
         </div>
-        <div className="flex flex-shrink-0 gap-1.5">
+        {d?.courier?.connected !== false && <div className="flex flex-shrink-0 gap-1.5">
           <button className="btn-secondary px-2.5 py-1.5 text-xs" onClick={load} disabled={loading} aria-label={`Refresh from ${name}`} title={`Refresh from ${name}`}><RefreshCw size={13} className={loading ? 'animate-spin' : ''} /></button>
           <button className="btn-secondary px-2.5 py-1.5 text-xs" onClick={() => printAirwayBills([orderId])}><Printer size={13} />Airway bill</button>
-        </div>
+        </div>}
       </div>
+      {d?.courier?.connected === false && <p className="rounded-lg bg-subtle px-3 py-2 text-xs text-muted">{name} isn't connected to the CRM yet: follow the parcel and print its airway bill on {name}'s own site.</p>}
       {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p>}
       {d?.errors?.length > 0 && <p className="text-xs text-amber-700 dark:text-amber-300">{d.errors.join(' · ')}</p>}
 

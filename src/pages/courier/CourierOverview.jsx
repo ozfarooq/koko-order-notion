@@ -6,20 +6,21 @@ import { Truck, AlertTriangle, ArrowRight } from 'lucide-react'
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Legend } from 'recharts'
 import { getCourierOverview } from '../../data/storage'
 import { PageHeader, StatCard, SkeletonCards } from '../../ui/kit'
-import { STAGES, StageBadge, pkr, day, SyncButton, payoutLink } from './shared'
+import { STAGES, StageBadge, pkr, day, SyncButton, payoutLink, CourierPicker, useCourierFilter } from './shared'
 
 const monthLabel = (m) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'short', year: '2-digit', timeZone: 'UTC' })
 const short = (v) => (Math.abs(v) >= 1000 ? `${Math.round(v / 1000)}k` : String(Math.round(v)))
 
 export default function CourierOverview() {
   const [d, setD] = useState(null)
-  const load = () => getCourierOverview().then(setD).catch((e) => toast.error(e.message))
-  useEffect(() => { load() }, [])
+  const [courier, , keep] = useCourierFilter()
+  const load = () => getCourierOverview(courier).then(setD).catch((e) => toast.error(e.message))
+  useEffect(() => { setD(null); load() }, [courier]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
-      <PageHeader eyebrow={d?.couriers?.length ? `Courier · ${d.couriers.map((c) => c.name).join(', ')}` : 'Courier'} title="Overview" icon={Truck} subtitle={d?.lastSync ? `Statuses last read from the couriers ${new Date(d.lastSync).toLocaleString('en-PK', { dateStyle: 'medium', timeStyle: 'short' })}` : 'Parcels, payouts and what needs a look'}
-        actions={<SyncButton onDone={load} />} />
+      <PageHeader eyebrow="Courier" title="Overview" icon={Truck} subtitle={d?.lastSync ? `Statuses last read from the couriers ${new Date(d.lastSync).toLocaleString('en-PK', { dateStyle: 'medium', timeStyle: 'short' })}` : 'Parcels, payouts and what needs a look'}
+        actions={<><CourierPicker /><SyncButton onDone={load} /></>} />
       {!d ? <SkeletonCards count={4} /> : <>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatCard label="On the way" value={d.stages['Awaiting pickup'] + d.stages['In transit']} sub={`${d.stages['Awaiting pickup']} awaiting pickup · ${d.stages['In transit']} in transit`} />
@@ -30,7 +31,7 @@ export default function CourierOverview() {
 
         <div className="flex flex-wrap gap-2">
           {STAGES.filter((s) => d.stages[s]).map((s) => (
-            <Link key={s} to={`/courier/bookings?stage=${encodeURIComponent(s)}`} className="card flex items-center gap-2 px-3 py-2 text-sm transition hover:-translate-y-0.5 hover:shadow-lift">
+            <Link key={s} to={`/courier/bookings?stage=${encodeURIComponent(s)}${keep ? `&${keep.slice(1)}` : ''}`} className="card flex items-center gap-2 px-3 py-2 text-sm transition hover:-translate-y-0.5 hover:shadow-lift">
               <StageBadge stage={s} /><span className="font-semibold tabular-nums text-ink">{d.stages[s]}</span>
             </Link>
           ))}
@@ -54,9 +55,9 @@ export default function CourierOverview() {
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-            ) : <p className="py-10 text-center text-sm text-muted">No payouts yet. <Link to="/courier/payments" className="font-semibold text-accent">Add past payouts</Link></p>}
+            ) : <p className="py-10 text-center text-sm text-muted">No payouts yet. <Link to={`/courier/payments${keep}`} className="font-semibold text-accent">Add past payouts</Link></p>}
             {d.allTime.collection > 0 && (
-              <p className="mt-3 text-xs text-muted">Of every PKR 100 the couriers collect, they keep about PKR {((d.allTime.charges / d.allTime.collection) * 100).toFixed(1)} in charges and PKR {((d.allTime.taxes / d.allTime.collection) * 100).toFixed(1)} in withheld taxes (claimable as tax credit).</p>
+              <p className="mt-3 text-xs text-muted">Of every PKR 100 collected, the courier keeps about PKR {((d.allTime.charges / d.allTime.collection) * 100).toFixed(1)} in charges and PKR {((d.allTime.taxes / d.allTime.collection) * 100).toFixed(1)} in withheld taxes (claimable as tax credit).</p>
             )}
           </section>
 
@@ -80,7 +81,7 @@ export default function CourierOverview() {
           <section className="card p-4 sm:p-5">
             <div className="mb-2 flex items-center justify-between">
               <h2 className="font-display text-[17px] font-semibold text-ink">Latest Payouts</h2>
-              <Link to="/courier/payments" className="flex items-center gap-1 text-sm font-semibold text-accent">All payments<ArrowRight size={14} /></Link>
+              <Link to={`/courier/payments${keep}`} className="flex items-center gap-1 text-sm font-semibold text-accent">All payments<ArrowRight size={14} /></Link>
             </div>
             <ul className="divide-y divide-line">
               {d.recentPayouts.map((p) => (

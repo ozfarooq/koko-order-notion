@@ -7,12 +7,14 @@ import { getCourierBookings } from '../../data/storage'
 import { useAuth } from '../../auth/AuthContext'
 import { PageHeader, Segmented, SkeletonRows, EmptyState } from '../../ui/kit'
 import { printAirwayBills } from '../orders/CourierBooking'
-import { STAGES, StageBadge, statusShort, pkr, day, SyncButton, toExcel, payoutLink } from './shared'
+import { STAGES, StageBadge, statusShort, pkr, day, SyncButton, toExcel, payoutLink, CourierPicker, useCourierFilter } from './shared'
 
 export default function CourierBookings() {
   const { can } = useAuth()
   const money = can('dashboard:money')
-  const [rows, setRows] = useState(null)
+  const [all, setRows] = useState(null)
+  const [courier] = useCourierFilter()
+  const rows = all && (courier ? all.filter((r) => r.courier === courier) : all)
   const [params, setParams] = useSearchParams()
   const stage = params.get('stage') || 'all'
   const pay = params.get('pay') || 'all'
@@ -40,6 +42,7 @@ export default function CourierBookings() {
         actions={<>
           {picked.size > 0 && <button className="btn-secondary" onClick={() => printAirwayBills([...picked])}><Printer size={15} />Print {picked.size} airway bill{picked.size === 1 ? '' : 's'}</button>}
           <button className="btn-secondary" onClick={excel} disabled={!shown.length}><FileSpreadsheet size={15} />Excel</button>
+          <CourierPicker />
           <SyncButton onDone={load} />
         </>} />
 

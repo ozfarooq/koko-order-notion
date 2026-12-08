@@ -29,9 +29,12 @@ const pdfFor = async (t) => { const d = await PDFDocument.create(); d.addPage([3
 const json = (b) => new Response(JSON.stringify(b), { status: 200, headers: { 'content-type': 'application/json' } })
 let refusePrepaid = false
 const realFetch = globalThis.fetch
+// The next calls to these paths fail as a dropped connection (like a reset from Trax's server)
+const drops = new Map()
 globalThis.fetch = async (url, init = {}) => {
   const u = new URL(url)
   if (u.host !== 'trax.test') return realFetch(url, init)
+  if (drops.get(u.pathname) > 0) { drops.set(u.pathname, drops.get(u.pathname) - 1); throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNRESET' } }) }
   const body = init.body ? JSON.parse(init.body) : Object.fromEntries(u.searchParams)
   sent.push({ path: u.pathname, body, auth: init.headers?.Authorization })
   switch (u.pathname) {
@@ -283,4 +286,18 @@ test('Trax error messages come through in plain words', async () => {
   assert.ok(saved)
   await sql`UPDATE customers SET phone = NULL WHERE id = (SELECT customer_id FROM orders WHERE id = ${o.id})`
   await fails(ship.book(o.id, {}, owner), /No phone number/)
+})
+
+test('a dropped connection: lookups are tried again; a booking is not, and the reason is shown', async () => {
+  drops.set('/api/shipment/track', 2)
+  const r = await tc.track('22300000009999')
+  assert.ok(Array.isArray(r.history), 'answered on the third try')
+  drops.set('/api/shipment/book', 1)
+  const o = await db.createOrder({ customer: `TEST TraxBook ${RUN} drop`, channel: 'Studio', orderDate: TODAY, phone: '03001112230', address: 'Mall Road', city: 'Lahore',
+    items: [{ productId: product.id, size: 'M', quantity: 1, unitPrice: 5000 }], amount: 5000, advancePaid: 0 }, owner)
+  const before = sent.filter((x) => x.path === '/api/shipment/book').length
+  await fails(ship.book(o.id, {}, owner), /Trax didn't answer \(fetch failed: ECONNRESET\)/)
+  assert.equal(sent.filter((x) => x.path === '/api/shipment/book').length, before, 'never sent twice')
+  assert.equal((await db.getOrder(o.id)).shipment, null)
+  drops.clear()
 })

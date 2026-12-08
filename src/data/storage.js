@@ -224,7 +224,7 @@ export const markMessageSent   = (id, step) => api(`/orders/${id}/messages/${ste
 export const getPendingMessages = ()        => api('/messages/pending')
 export const getMessagesCount  = ()        => api('/messages/count')
 // Courier screens
-export const getCourierOverview = ()             => api('/courier/overview')
+export const getCourierOverview = (courier)      => api(`/courier/overview${courier ? `?courier=${courier}` : ''}`)
 export const getCourierBookings = ()             => api('/courier/bookings')
 export const getCourierPayouts  = ()             => api('/courier/payouts')
 export const getCourierPayout   = (courier, id)  => api(`/courier/payouts/${courier}/${id}`)
