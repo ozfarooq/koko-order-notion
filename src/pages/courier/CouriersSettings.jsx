@@ -109,7 +109,8 @@ function ConnectionCheck({ courier }) {
         <div className="mt-2 space-y-1 rounded-lg bg-subtle p-3 font-mono text-[11px]">
           <p className="text-muted">Server region <span className="text-ink">{r.region}</span> · connects from IP <span className="font-semibold text-ink">{r.outboundIp || 'unknown'}</span></p>
           {line(courier.name, !!r.trax?.connect?.ok, step(r.trax))}
-          {r.api && line(`${courier.name} API`, r.api.ok, r.api.ok ? `answering (${r.api.cities} cities)` : r.api.error)}
+          {r.trax?.handshake && line('Secure handshake', r.trax.handshake.ok, r.trax.handshake.ok ? `done in ${r.trax.handshake.ms} ms${r.trax.handshake.protocol ? ` (${r.trax.handshake.protocol})` : ''}` : r.trax.handshake.error)}
+          {r.api && line(`${courier.name} API`, r.api.ok, r.api.ok ? `answering (${r.api.cities} cities, ${r.api.ms} ms)` : `${r.api.error} after ${r.api.ms} ms`)}
           {line('Control (google.com)', !!r.control?.connect?.ok, step(r.control))}
           {!r.trax?.connect?.ok && r.control?.connect?.ok && <p className="pt-1 font-sans text-xs text-amber-700 dark:text-amber-300">The server reaches the internet but not {courier.name}: {courier.name}'s firewall is blocking it. Ask {courier.name} support to allow IP {r.outboundIp || '(shown above)'}.</p>}
         </div>
