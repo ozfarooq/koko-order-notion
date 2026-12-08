@@ -100,18 +100,19 @@ export function buildNav({ can, user, resellers = [], messages = 0 }) {
     ] })
   }
 
-  // Courier: Trax parcels and payouts, after Finance
+  // Courier: parcels and payouts for every courier, after Finance
   if (!isReseller && can('orders:read')) {
-    sections.push({ title: 'Courier (Trax)', base: '/trax', items: [
-      { to: '/trax', label: 'Overview', icon: LayoutDashboard, end: true, when: can('dashboard:money') },
-      { to: '/trax/bookings', label: 'Bookings', icon: Truck },
-      { to: '/trax/payments', label: 'Payments', icon: Wallet, when: can('dashboard:money') },
+    sections.push({ title: 'Courier', base: '/courier', items: [
+      { to: '/courier', label: 'Overview', icon: LayoutDashboard, end: true, when: can('dashboard:money') },
+      { to: '/courier/bookings', label: 'Bookings', icon: Truck },
+      { to: '/courier/payments', label: 'Payments', icon: Wallet, when: can('dashboard:money') },
     ].filter((i) => i.when !== false) })
   }
 
   if (can('users:manage')) {
     sections.push({ title: 'Admin', items: [
       { to: '/users', label: 'Users', icon: Users },
+      { to: '/couriers', label: 'Couriers', icon: Truck },
       { to: '/resellers/new', label: 'Add reseller', icon: Building2, when: can('resellers:manage') },
     ].filter((i) => i.when !== false) })
   }

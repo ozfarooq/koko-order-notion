@@ -1,15 +1,15 @@
-// Trax › Bookings: every parcel, organised by where it is and whether Trax has paid for it
+// Courier › Bookings: every parcel, any courier, organised by where it is and whether the courier has paid for it
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Truck, Search, Printer, FileSpreadsheet, Check } from 'lucide-react'
-import { getTraxBookings } from '../../data/storage'
+import { getCourierBookings } from '../../data/storage'
 import { useAuth } from '../../auth/AuthContext'
 import { PageHeader, Segmented, SkeletonRows, EmptyState } from '../../ui/kit'
-import { printAirwayBills } from '../orders/TraxBooking'
-import { STAGES, StageBadge, statusShort, pkr, day, SyncButton, toExcel } from './shared'
+import { printAirwayBills } from '../orders/CourierBooking'
+import { STAGES, StageBadge, statusShort, pkr, day, SyncButton, toExcel, payoutLink } from './shared'
 
-export default function TraxBookings() {
+export default function CourierBookings() {
   const { can } = useAuth()
   const money = can('dashboard:money')
   const [rows, setRows] = useState(null)
@@ -19,7 +19,7 @@ export default function TraxBookings() {
   const [q, setQ] = useState('')
   const [picked, setPicked] = useState(new Set())
   const set = (k, v) => { const n = new URLSearchParams(params); if (v === 'all') n.delete(k); else n.set(k, v); setParams(n, { replace: true }) }
-  const load = () => getTraxBookings().then(setRows).catch((e) => toast.error(e.message))
+  const load = () => getCourierBookings().then(setRows).catch((e) => toast.error(e.message))
   useEffect(() => { load() }, [])
 
   const counts = useMemo(() => Object.fromEntries(STAGES.map((s) => [s, (rows || []).filter((r) => r.stage === s).length])), [rows])
@@ -29,14 +29,14 @@ export default function TraxBookings() {
   const total = (k) => shown.reduce((t, r) => t + (Number(r[k]) || 0), 0)
   const toggle = (id) => setPicked((p) => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n })
 
-  const excel = () => toExcel('Trax bookings',
-    ['Booked', 'Order', 'Customer', 'City', 'Tracking', 'Trax status', 'Status date', 'Booked kg', 'Trax kg', ...(money ? ['COD', 'Charges', 'Expected payout', 'Paid in payout', 'Paid on'] : [])],
-    shown.map((r) => [day(r.bookedAt || r.orderDate), r.orderNumber, r.customer, r.city, r.trackingNumber, statusShort(r.traxStatus), day(r.traxStatusAt), r.bookedWeight, r.traxWeight,
+  const excel = () => toExcel('Courier bookings',
+    ['Booked', 'Order', 'Customer', 'City', 'Courier', 'Tracking', 'Status', 'Status date', 'Booked kg', 'Courier kg', ...(money ? ['COD', 'Charges', 'Expected payout', 'Paid in payout', 'Paid on'] : [])],
+    shown.map((r) => [day(r.bookedAt || r.orderDate), r.orderNumber, r.customer, r.city, r.courierName, r.trackingNumber, statusShort(r.status), day(r.statusAt), r.bookedWeight, r.courierWeight,
       ...(money ? [r.collect, r.charges, r.expected, r.paidIn?.paymentId || '', r.paidIn ? day(r.paidIn.paidAt) : ''] : [])]))
 
   return (
     <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6 lg:p-8">
-      <PageHeader eyebrow="Courier · Trax" title="Bookings" icon={Truck} subtitle={rows ? `${rows.length} parcel${rows.length === 1 ? '' : 's'} with a Trax tracking number` : ''}
+      <PageHeader eyebrow="Courier" title="Bookings" icon={Truck} subtitle={rows ? `${rows.length} parcel${rows.length === 1 ? '' : 's'} with a courier tracking number` : ''}
         actions={<>
           {picked.size > 0 && <button className="btn-secondary" onClick={() => printAirwayBills([...picked])}><Printer size={15} />Print {picked.size} airway bill{picked.size === 1 ? '' : 's'}</button>}
           <button className="btn-secondary" onClick={excel} disabled={!shown.length}><FileSpreadsheet size={15} />Excel</button>
@@ -52,7 +52,7 @@ export default function TraxBookings() {
         </label>
       </div>
 
-      {!rows ? <SkeletonRows rows={6} /> : !shown.length ? <EmptyState icon={Truck} title="No parcels here" hint={rows.length ? 'Try another filter' : 'Parcels appear here once an order is booked with Trax or has a tracking number'} /> : <>
+      {!rows ? <SkeletonRows rows={6} /> : !shown.length ? <EmptyState icon={Truck} title="No parcels here" hint={rows.length ? 'Try another filter' : 'Parcels appear here once an order is booked with a courier or has a tracking number'} /> : <>
         {/* Phone: cards */}
         <div className="space-y-2 md:hidden">
           {shown.map((r) => (
@@ -61,12 +61,12 @@ export default function TraxBookings() {
                 <div className="min-w-0 flex-1">
                   <Link to={`/orders/${r.id}`} className="font-semibold text-accent">{r.orderNumber}</Link>
                   <p className="truncate text-sm text-ink">{r.customer}{r.city ? ` · ${r.city}` : ''}</p>
-                  <p className="text-xs tabular-nums text-muted">{r.trackingNumber}</p>
+                  <p className="text-xs tabular-nums text-muted">{r.courierName} · {r.trackingNumber}</p>
                 </div>
                 <StageBadge stage={r.stage} />
               </div>
               <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-                <span>{statusShort(r.traxStatus)} · {day(r.traxStatusAt)}</span>
+                <span>{statusShort(r.status)} · {day(r.statusAt)}</span>
                 {money && <span>COD {pkr(r.collect)}</span>}
                 {money && r.paidIn && <span className="font-semibold text-emerald-700 dark:text-emerald-300">Paid · #{r.paidIn.paymentId}</span>}
               </div>
@@ -78,7 +78,7 @@ export default function TraxBookings() {
           <table className="w-full text-sm">
             <thead><tr>
               <th className="th w-8" />
-              <th className="th">Booked</th><th className="th">Order</th><th className="th">Tracking</th><th className="th">Trax status</th>
+              <th className="th">Booked</th><th className="th">Order</th><th className="th">Courier · tracking</th><th className="th">Status</th>
               <th className="th text-right">Weight</th>
               {money && <><th className="th text-right">COD</th><th className="th text-right">Charges</th><th className="th text-right">Expected payout</th><th className="th">Payout</th></>}
             </tr></thead>
@@ -90,10 +90,10 @@ export default function TraxBookings() {
                   </td>
                   <td className="td whitespace-nowrap text-muted">{day(r.bookedAt || r.orderDate)}</td>
                   <td className="td"><Link to={`/orders/${r.id}`} className="font-semibold text-accent hover:underline">{r.orderNumber}</Link><p className="text-xs text-muted">{r.customer}{r.city ? ` · ${r.city}` : ''}</p></td>
-                  <td className="td whitespace-nowrap tabular-nums text-ink-soft">{r.trackingNumber}{r.bookedOnSonic && <p className="text-[10px] text-faint">booked on Sonic</p>}</td>
-                  <td className="td"><StageBadge stage={r.stage} /><p className="mt-0.5 text-xs text-muted">{statusShort(r.traxStatus)} · {day(r.traxStatusAt)}</p></td>
+                  <td className="td whitespace-nowrap tabular-nums text-ink-soft"><span className="block font-sans text-xs font-semibold text-ink">{r.courierName}</span>{r.trackingNumber}{r.bookedOutside && <p className="text-[10px] text-faint">booked on {r.courierName}'s site</p>}</td>
+                  <td className="td"><StageBadge stage={r.stage} /><p className="mt-0.5 text-xs text-muted">{statusShort(r.status)} · {day(r.statusAt)}</p></td>
                   <td className="td whitespace-nowrap text-right tabular-nums">
-                    {r.bookedWeight ?? '—'}{r.traxWeight != null && r.traxWeight !== r.bookedWeight && <span className={r.traxWeight > r.bookedWeight ? ' font-semibold text-rose-600' : ''}> → {r.traxWeight}</span>} kg
+                    {r.bookedWeight ?? '—'}{r.courierWeight != null && r.courierWeight !== r.bookedWeight && <span className={r.courierWeight > r.bookedWeight ? ' font-semibold text-rose-600' : ''}> → {r.courierWeight}</span>} kg
                   </td>
                   {money && <>
                     <td className="td whitespace-nowrap text-right tabular-nums">{r.collect ? pkr(r.collect) : <span className="text-faint">{r.stage === 'Returned' ? 'Returned' : 'Prepaid'}</span>}</td>
@@ -103,10 +103,10 @@ export default function TraxBookings() {
                       : pkr(r.expected)}</td>
                     <td className="td whitespace-nowrap">{r.prepaid && r.stage !== 'Cancelled'
                       ? (r.chargedIn
-                        ? <Link to={`/trax/payments?payout=${r.chargedIn.paymentId}`} className="text-xs font-semibold text-muted hover:underline">Charges taken #{r.chargedIn.paymentId}<span className="block font-normal text-faint">{day(r.chargedIn.paidAt)}</span></Link>
-                        : <span className="text-xs text-muted" title="Prepaid: Trax collects nothing, and takes its charges from a later COD payout">Charges to be taken</span>)
+                        ? <Link to={payoutLink(r.chargedIn.courier, r.chargedIn.paymentId)} className="text-xs font-semibold text-muted hover:underline">Charges taken #{r.chargedIn.paymentId}<span className="block font-normal text-faint">{day(r.chargedIn.paidAt)}</span></Link>
+                        : <span className="text-xs text-muted" title="Prepaid: the courier collects nothing, and takes its charges from a later COD payout">Charges to be taken</span>)
                       : r.paidIn
-                      ? <Link to={`/trax/payments?payout=${r.paidIn.paymentId}`} className="text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-300">Paid #{r.paidIn.paymentId}<span className="block font-normal text-muted">{day(r.paidIn.paidAt)}</span></Link>
+                      ? <Link to={payoutLink(r.paidIn.courier, r.paidIn.paymentId)} className="text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-300">Paid #{r.paidIn.paymentId}<span className="block font-normal text-muted">{day(r.paidIn.paidAt)}</span></Link>
                       : r.stage === 'Delivered' ? <span className="text-xs font-semibold text-amber-700 dark:text-amber-300">Awaiting payout</span> : <span className="text-xs text-faint">—</span>}</td>
                   </>}
                 </tr>

@@ -1,36 +1,36 @@
-// Trax › Overview: where the parcels are, what Trax still owes, what it paid and what needs a look
+// Courier › Overview: where the parcels are, what the couriers still owe, what they paid and what needs a look
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Truck, AlertTriangle, ArrowRight } from 'lucide-react'
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Legend } from 'recharts'
-import { getTraxOverview } from '../../data/storage'
+import { getCourierOverview } from '../../data/storage'
 import { PageHeader, StatCard, SkeletonCards } from '../../ui/kit'
-import { STAGES, StageBadge, pkr, day, SyncButton } from './shared'
+import { STAGES, StageBadge, pkr, day, SyncButton, payoutLink } from './shared'
 
 const monthLabel = (m) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'short', year: '2-digit', timeZone: 'UTC' })
 const short = (v) => (Math.abs(v) >= 1000 ? `${Math.round(v / 1000)}k` : String(Math.round(v)))
 
-export default function TraxOverview() {
+export default function CourierOverview() {
   const [d, setD] = useState(null)
-  const load = () => getTraxOverview().then(setD).catch((e) => toast.error(e.message))
+  const load = () => getCourierOverview().then(setD).catch((e) => toast.error(e.message))
   useEffect(() => { load() }, [])
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
-      <PageHeader eyebrow="Courier · Trax" title="Overview" icon={Truck} subtitle={d?.lastSync ? `Statuses last read from Trax ${new Date(d.lastSync).toLocaleString('en-PK', { dateStyle: 'medium', timeStyle: 'short' })}` : 'Parcels, payouts and what needs a look'}
+      <PageHeader eyebrow={d?.couriers?.length ? `Courier · ${d.couriers.map((c) => c.name).join(', ')}` : 'Courier'} title="Overview" icon={Truck} subtitle={d?.lastSync ? `Statuses last read from the couriers ${new Date(d.lastSync).toLocaleString('en-PK', { dateStyle: 'medium', timeStyle: 'short' })}` : 'Parcels, payouts and what needs a look'}
         actions={<SyncButton onDone={load} />} />
       {!d ? <SkeletonCards count={4} /> : <>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatCard label="On the way" value={d.stages['Awaiting pickup'] + d.stages['In transit']} sub={`${d.stages['Awaiting pickup']} awaiting pickup · ${d.stages['In transit']} in transit`} />
-          <StatCard label="Trax owes (delivered, not paid)" value={Math.round(d.awaitingPayout.expected)} prefix="PKR " tone="orange" sub={`${d.awaitingPayout.parcels} parcel${d.awaitingPayout.parcels === 1 ? '' : 's'} · ${pkr(d.awaitingPayout.collect)} collected`} />
+          <StatCard label="Owed to you (delivered, not paid)" value={Math.round(d.awaitingPayout.expected)} prefix="PKR " tone="orange" sub={`${d.awaitingPayout.parcels} parcel${d.awaitingPayout.parcels === 1 ? '' : 's'} · ${pkr(d.awaitingPayout.collect)} collected`} />
           <StatCard label="Paid this month" value={Math.round(d.month.paid)} prefix="PKR " tone="green" sub={`${d.month.payouts} payout${d.month.payouts === 1 ? '' : 's'} · charges ${pkr(d.month.charges)}`} />
           <StatCard label="Paid all time" value={Math.round(d.allTime.paid)} prefix="PKR " sub={`${d.allTime.payouts} payouts · ${pkr(d.allTime.collection)} collected`} />
         </div>
 
         <div className="flex flex-wrap gap-2">
           {STAGES.filter((s) => d.stages[s]).map((s) => (
-            <Link key={s} to={`/trax/bookings?stage=${encodeURIComponent(s)}`} className="card flex items-center gap-2 px-3 py-2 text-sm transition hover:-translate-y-0.5 hover:shadow-lift">
+            <Link key={s} to={`/courier/bookings?stage=${encodeURIComponent(s)}`} className="card flex items-center gap-2 px-3 py-2 text-sm transition hover:-translate-y-0.5 hover:shadow-lift">
               <StageBadge stage={s} /><span className="font-semibold tabular-nums text-ink">{d.stages[s]}</span>
             </Link>
           ))}
@@ -54,9 +54,9 @@ export default function TraxOverview() {
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-            ) : <p className="py-10 text-center text-sm text-muted">No payouts yet. <Link to="/trax/payments" className="font-semibold text-accent">Add past payouts</Link></p>}
+            ) : <p className="py-10 text-center text-sm text-muted">No payouts yet. <Link to="/courier/payments" className="font-semibold text-accent">Add past payouts</Link></p>}
             {d.allTime.collection > 0 && (
-              <p className="mt-3 text-xs text-muted">Of every PKR 100 Trax collects, it keeps about PKR {((d.allTime.charges / d.allTime.collection) * 100).toFixed(1)} in charges and PKR {((d.allTime.taxes / d.allTime.collection) * 100).toFixed(1)} in withheld taxes (claimable as tax credit).</p>
+              <p className="mt-3 text-xs text-muted">Of every PKR 100 the couriers collect, they keep about PKR {((d.allTime.charges / d.allTime.collection) * 100).toFixed(1)} in charges and PKR {((d.allTime.taxes / d.allTime.collection) * 100).toFixed(1)} in withheld taxes (claimable as tax credit).</p>
             )}
           </section>
 
@@ -80,14 +80,14 @@ export default function TraxOverview() {
           <section className="card p-4 sm:p-5">
             <div className="mb-2 flex items-center justify-between">
               <h2 className="font-display text-[17px] font-semibold text-ink">Latest Payouts</h2>
-              <Link to="/trax/payments" className="flex items-center gap-1 text-sm font-semibold text-accent">All payments<ArrowRight size={14} /></Link>
+              <Link to="/courier/payments" className="flex items-center gap-1 text-sm font-semibold text-accent">All payments<ArrowRight size={14} /></Link>
             </div>
             <ul className="divide-y divide-line">
               {d.recentPayouts.map((p) => (
                 <li key={p.paymentId}>
-                  <Link to={`/trax/payments?payout=${p.paymentId}`} className="flex items-center gap-3 py-2 text-sm hover:bg-subtle/60">
+                  <Link to={payoutLink(p.courier, p.paymentId)} className="flex items-center gap-3 py-2 text-sm hover:bg-subtle/60">
                     <span className="w-28 text-muted">{day(p.paidAt)}</span>
-                    <span className="flex-1 font-semibold tabular-nums text-ink">#{p.paymentId}<span className="ml-2 font-normal text-muted">{p.delivered} delivered{p.returned ? ` · ${p.returned} returned` : ''}</span></span>
+                    <span className="flex-1 font-semibold tabular-nums text-ink">{p.courierName} #{p.paymentId}<span className="ml-2 font-normal text-muted">{p.delivered} delivered{p.returned ? ` · ${p.returned} returned` : ''}</span></span>
                     <span className="font-semibold tabular-nums text-ink">{pkr(p.payable)}</span>
                   </Link>
                 </li>

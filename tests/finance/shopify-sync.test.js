@@ -1,4 +1,4 @@
-// Shopify follows the CRM (lib/shopifySync.js): fulfilled with Trax tracking, Delivered, Paid, and the
+// Shopify follows the CRM (lib/shopifySync.js): fulfilled with the courier's tracking, Delivered, Paid, and the
 // "Confirmed" tag on import. Shopify is never called: fetch is replaced by a fake store that records what
 // was asked. Runs ONLY on koko_finance_dev. Run: npm run test:finance
 import { test, before, after } from 'node:test'
@@ -13,6 +13,7 @@ process.env.SHOPIFY_CLIENT_SECRET = 'test-secret'
 
 const { neon } = await import('@neondatabase/serverless')
 const db = await import('../../lib/db.js')
+const ship = await import('../../lib/shipments.js')
 const sync = await import('../../lib/shopifySync.js')
 const sql = neon(devUrl)
 const RUN = Date.now().toString(36)
@@ -64,12 +65,19 @@ before(async () => {
   await sql`INSERT INTO users (username, name, role, password_hash) SELECT 'fin_test_owner', 'fin_test_owner', 'owner', 'x' WHERE NOT EXISTS (SELECT 1 FROM users WHERE lower(username) = 'fin_test_owner')`
   ;[owner] = await sql`SELECT id, username, name, role FROM users WHERE username = 'fin_test_owner'`
   ;[product] = await sql`INSERT INTO products (name, price_pkr) VALUES (${`TEST ShopSync ${RUN}`}, 14500) RETURNING id`
+  // Earlier runs' test orders let go of the test Shopify number, so this run can use it
+  await sql`UPDATE orders SET shopify_order_number = NULL, shopify_order_id = NULL WHERE shopify_order_number = '#9998'
+    AND customer_id IN (SELECT id FROM customers WHERE name LIKE 'TEST ShopSync %')`
+  // …and its test tracking numbers (each courier takes a number once)
+  await sql`UPDATE shipments SET tracking_number = tracking_number || '-run' || id, cancelled_at = coalesce(cancelled_at, now())
+    WHERE tracking_number IN ('22300000000001', '22300000000002')
+      AND order_id IN (SELECT o.id FROM orders o JOIN customers c ON c.id = o.customer_id WHERE c.name LIKE 'TEST ShopSync %')`
   order = await db.createOrder({ customer: `TEST ShopSync ${RUN}`, channel: 'Shopify', orderDate: TODAY, shopifyOrderId: SHOP_ID, shopifyOrderNumber: '#9998',
     items: [{ productId: product.id, size: 'M', quantity: 1, unitPrice: 14500 }], amount: 14500, advancePaid: 0 }, owner)
 })
 
 test('without write access nothing is sent to Shopify and the CRM carries on', async () => {
-  await db.updateOrder(order.id, { trackingNumber: '22300000000001' }, owner)
+  await ship.setTracking(order.id, '22300000000001', owner, 'trax'); await db.updateOrder(order.id, { trackingNumber: '22300000000001' }, owner)
   const r = await sync.syncShipment(order.id, owner)
   assert.match(r.skipped, /no fulfilment access/)
   assert.match((await sync.markPaid(order.id, owner)).skipped, /no order write access/)
@@ -89,7 +97,7 @@ test('with access: fulfilled with Trax tracking and the customer link, no custom
   assert.match((await sync.syncShipment(order.id, owner)).skipped, /already in step/)
   assert.equal(calls.length, before)
   // Trax says Delivered
-  await sql`UPDATE orders SET trax_status = 'Shipment - Delivered', trax_status_at = now() WHERE id = ${order.id}`
+  await sql`UPDATE shipments SET status = 'Shipment - Delivered', status_at = now(), stage = 'Delivered' WHERE order_id = ${order.id} AND cancelled_at IS NULL`
   assert.deepEqual((await sync.syncShipment(order.id, owner)).done, ['delivered'])
   assert.equal(store.fulfillments[0].displayStatus, 'DELIVERED')
   assert.match((await sync.syncShipment(order.id, owner)).skipped, /already in step/)
@@ -98,8 +106,8 @@ test('with access: fulfilled with Trax tracking and the customer link, no custom
 test('an order fulfilled by hand in Shopify gets the tracking number added instead of a second fulfilment', async () => {
   store.fulfillments = [{ id: 'gid://shopify/Fulfillment/8', displayStatus: 'FULFILLED', createdAt: new Date().toISOString(), trackingInfo: [] }]
   store.fulfillmentOrders = []
-  await db.updateOrder(order.id, { trackingNumber: '22300000000002' }, owner)
-  await sql`UPDATE orders SET trax_status = 'Shipment - In Transit' WHERE id = ${order.id}`
+  await ship.setTracking(order.id, '22300000000002', owner, 'trax'); await db.updateOrder(order.id, { trackingNumber: '22300000000002' }, owner)
+  await sql`UPDATE shipments SET status = 'Shipment - In Transit', stage = 'In transit' WHERE order_id = ${order.id} AND cancelled_at IS NULL`
   assert.deepEqual((await sync.syncShipment(order.id, owner)).done, ['tracking added'])
   assert.equal(store.fulfillments.length, 1)
   assert.equal(store.fulfillments[0].trackingInfo[0].number, '22300000000002')

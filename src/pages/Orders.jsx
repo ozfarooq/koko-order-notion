@@ -3,13 +3,13 @@ import { useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { toast } from 'sonner'
 import { Globe, PlusCircle, ChevronDown, Package, TrendingUp, RefreshCw, FileDown, X, Sheet, Search, ClipboardList, Wallet, CalendarClock, Truck, Printer } from 'lucide-react'
-import { getOrders, groupByStatus, STATUS_OPTIONS, traxRefreshAll } from '../data/storage'
+import { getOrders, groupByStatus, STATUS_OPTIONS, refreshShipments } from '../data/storage'
 import StatusBadge from '../components/StatusBadge'
 import { PageHeader, StatCard, SkeletonCards, SkeletonRows, EmptyState, ErrorBanner, money, fmtDate } from '../ui/kit'
 import { ease } from '../ui/motion'
 import { useAuth } from '../auth/AuthContext'
 import WebsiteImport from './orders/WebsiteImport'
-import { TraxBulkModal, printAirwayBills } from './orders/TraxBooking'
+import { CourierBulkModal, printAirwayBills } from './orders/CourierBooking'
 
 const ACTIVE = (o) => !['Cancelled', 'Returned', 'Paid'].includes(o.status)
 const DEFAULT_OPEN = ['New', 'In Tailoring', 'Ready', 'Payment Pending', 'Out for Delivery']
@@ -176,12 +176,12 @@ export default function Orders() {
     } catch (err) { toast.error(`Couldn't create the PDF: ${err.message}`) }
     finally { setBusy(null) }
   }
-  // Status, weight, charges and payout status of every parcel Trax hasn't paid out yet
+  // Status, weight, charges and payout status of every parcel the courier hasn't paid out yet
   const updateTrax = async () => {
     setBusy('trax')
     try {
-      const r = await traxRefreshAll()
-      toast.success(r.checked ? `Updated ${r.updated} of ${r.checked} parcel${r.checked === 1 ? '' : 's'} from Trax${r.failed ? ` (${r.failed} didn't answer)` : ''}` : 'No parcels waiting on Trax')
+      const r = await refreshShipments()
+      toast.success(r.checked ? `Updated ${r.updated} of ${r.checked} parcel${r.checked === 1 ? '' : 's'} from the couriers${r.failed ? ` (${r.failed} didn't answer)` : ''}` : 'No parcels waiting on a courier')
       await load()
     } catch (err) { toast.error(err.message) } finally { setBusy(null) }
   }
@@ -200,7 +200,7 @@ export default function Orders() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
-      <TraxBulkModal open={!!traxOrders} orders={traxOrders || []} onClose={() => setTraxOrders(null)} onDone={load} />
+      <CourierBulkModal open={!!traxOrders} orders={traxOrders || []} onClose={() => setTraxOrders(null)} onDone={load} />
       <WebsiteImport open={importingWeb} onClose={() => setImportingWeb(false)} onDone={load} />
       <PageHeader
         eyebrow="Retail"
@@ -210,7 +210,7 @@ export default function Orders() {
         actions={
           <>
             <button className="btn-secondary" onClick={load} disabled={loading}><RefreshCw size={14} className={loading ? 'animate-spin' : ''} />Refresh</button>
-            {can('orders:write') && <button className="btn-secondary" onClick={updateTrax} disabled={!!busy}><Truck size={14} className={busy === 'trax' ? 'animate-pulse' : ''} />{busy === 'trax' ? 'Updating…' : 'Update from Trax'}</button>}
+            {can('orders:write') && <button className="btn-secondary" onClick={updateTrax} disabled={!!busy}><Truck size={14} className={busy === 'trax' ? 'animate-pulse' : ''} />{busy === 'trax' ? 'Updating…' : 'Update couriers'}</button>}
             {can('orders:write') && <button className="btn-secondary" onClick={() => setImportingWeb(true)}><Globe size={14} />Import from Koko Atelier Shopify Store</button>}
             {can('orders:write') && <button className="btn-primary" onClick={() => navigate('/orders/new')}><PlusCircle size={16} />New order</button>}
           </>
@@ -298,7 +298,7 @@ export default function Orders() {
               <Sheet size={14} />{busy === 'xlsx' ? 'Exporting…' : 'Trax sheet'}
             </button>
             {can('orders:write') && <button className="inline-flex items-center gap-2 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20" onClick={() => setTraxOrders(selected())} disabled={!!busy}>
-              <Truck size={14} />Book with Trax
+              <Truck size={14} />Book courier
             </button>}
             {selected().some((o) => o.trackingNumber) && <button className="inline-flex items-center gap-2 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20" onClick={() => printAirwayBills(selected().filter((o) => o.trackingNumber).map((o) => o.id))} disabled={!!busy}>
               <Printer size={14} />Airway bills

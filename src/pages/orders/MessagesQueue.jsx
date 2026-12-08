@@ -71,7 +71,7 @@ export default function MessagesQueue() {
               <div className="min-w-0 flex-1">
                 <Link to={`/orders/${r.id}`} className="font-semibold text-accent hover:underline">{r.orderNumber}</Link>
                 <span className="text-sm text-ink"> · {r.customer}</span>
-                <p className="text-xs text-muted">{r.step === 'confirm' ? 'Order placed' : r.step === 'tracking' ? 'Booked with Trax' : r.step === 'retry' ? `${String(r.reason || 'Delivery attempt failed').replace(/^Shipment\s*-\s*/i, '')}:` : 'Delivered'} {ago(r.since)}{!r.hasWhatsApp && <span className="text-rose-600"> · no WhatsApp number</span>}</p>
+                <p className="text-xs text-muted">{r.step === 'confirm' ? 'Order placed' : r.step === 'tracking' ? 'Booked with the courier' : r.step === 'retry' ? `${String(r.reason || 'Delivery attempt failed').replace(/^Shipment\s*-\s*/i, '')}:` : 'Delivered'} {ago(r.since)}{!r.hasWhatsApp && <span className="text-rose-600"> · no WhatsApp number</span>}</p>
               </div>
               <button type="button" onClick={() => skip(r)} className="px-2 py-1.5 text-xs text-muted hover:text-ink" title="Already sent some other way">Mark sent</button>
               <button type="button" onClick={() => send(r)} disabled={!r.hasWhatsApp || busy === `${r.id}${r.step}`} className="btn-primary px-3 py-1.5 text-xs"><MessageCircle size={13} />Send</button>

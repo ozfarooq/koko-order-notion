@@ -1,4 +1,4 @@
-// The customer's order page (/t/:token), shared on WhatsApp once the parcel is booked with Trax. Public:
+// The customer's order page (/t/:token), shared on WhatsApp from the order's confirmation onwards. Public:
 // the API sends only what the customer should see (lib/orderShare.js).
 import { useState, useEffect, useCallback } from 'react'
 import { useParams } from 'react-router-dom'
@@ -19,7 +19,7 @@ const CARE = [
   'Store on a padded hanger in a breathable cotton garment bag, away from direct sunlight.',
   'Keep perfume, deodorant and jewellery clear of the fabric and embellishments.',
 ]
-// The courier tried and couldn't deliver (Trax's latest update), so the customer knows what to do
+// The courier tried and couldn't deliver (its latest update), so the customer knows what to do
 function failedAttempt(history) {
   const h = history?.[0]
   return h && /unsuccessful|refused|re-?attempt|return confirmation pending/i.test(h.status) ? { reason: h.reason } : null
@@ -63,9 +63,9 @@ export default function TrackOrder() {
   useEffect(() => { load() }, [load])
   useEffect(() => { if (o) document.title = `${o.orderNumber} · Koko Atelier` }, [o])
 
-  const step = stepOf(o?.trax?.status)
-  const attempt = failedAttempt(o?.trax?.history)
-  const history = o?.trax?.history || []
+  const step = stepOf(o?.courier?.status)
+  const attempt = failedAttempt(o?.courier?.history)
+  const history = o?.courier?.history || []
   const shown = all ? history : history.slice(0, 4)
 
   return (
@@ -96,11 +96,11 @@ export default function TrackOrder() {
           </div>
 
           <Section icon={Truck} title="Delivery">
-            {o.trax ? (<>
+            {o.courier ? (<>
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-lg font-semibold text-ink">{plain(o.trax.status)}</p>
-                  <p className="text-xs text-muted">Trax tracking number <span className="font-mono text-ink-soft">{o.trax.trackingNumber}</span></p>
+                  <p className="text-lg font-semibold text-ink">{plain(o.courier.status)}</p>
+                  <p className="text-xs text-muted">{o.courier.name} tracking number <span className="font-mono text-ink-soft">{o.courier.trackingNumber}</span></p>
                 </div>
               </div>
               <ol className="mt-4 grid grid-cols-4 gap-1">

@@ -39,10 +39,11 @@ const JournalEditor   = lazy(() => import('./pages/finance/JournalEditor'))
 const EntryView       = lazy(() => import('./pages/finance/EntryView'))
 const FinanceSettings = lazy(() => import('./pages/finance/FinanceSettings'))
 const FinanceReports  = lazy(() => import('./pages/finance/Reports'))
-const TraxOverview    = lazy(() => import('./pages/trax/TraxOverview'))
+const CourierOverview = lazy(() => import('./pages/courier/CourierOverview'))
+const CouriersSettings = lazy(() => import('./pages/courier/CouriersSettings'))
 const MessagesQueue   = lazy(() => import('./pages/orders/MessagesQueue'))
-const TraxBookings    = lazy(() => import('./pages/trax/TraxBookings'))
-const TraxPayments    = lazy(() => import('./pages/trax/TraxPayments'))
+const CourierBookings = lazy(() => import('./pages/courier/CourierBookings'))
+const CourierPayments = lazy(() => import('./pages/courier/CourierPayments'))
 const Ledgers         = lazy(() => import('./pages/finance/Ledgers'))
 const Expenses        = lazy(() => import('./pages/finance/Expenses'))
 const Claims          = lazy(() => import('./pages/finance/Claims'))
@@ -200,9 +201,14 @@ export default function App() {
                 <Route path="/reports/fc-inventory" element={<LegacyReseller to="/reports/inventory" />} />
                 <Route path="/reports/fc-photos" element={<LegacyReseller to="/reports/product-sheet" />} />
                 <Route path="/messages" element={<Require permission="orders:read"><MessagesQueue /></Require>} />
-                <Route path="/trax" element={<Require permission="dashboard:money"><TraxOverview /></Require>} />
-                <Route path="/trax/bookings" element={<Require permission="orders:read"><TraxBookings /></Require>} />
-                <Route path="/trax/payments" element={<Require permission="dashboard:money"><TraxPayments /></Require>} />
+                <Route path="/courier" element={<Require permission="dashboard:money"><CourierOverview /></Require>} />
+                <Route path="/courier/bookings" element={<Require permission="orders:read"><CourierBookings /></Require>} />
+                <Route path="/courier/payments" element={<Require permission="dashboard:money"><CourierPayments /></Require>} />
+                <Route path="/couriers" element={<Require permission="users:manage"><CouriersSettings /></Require>} />
+                {/* The first Courier screens were under /trax */}
+                <Route path="/trax" element={<Navigate to="/courier" replace />} />
+                <Route path="/trax/bookings" element={<Navigate to="/courier/bookings" replace />} />
+                <Route path="/trax/payments" element={<Navigate to="/courier/payments" replace />} />
                 <Route path="/reports" element={<ReportsHome />} />
                 <Route path="/reports/g/:group" element={<ReportsHome />} />
                 <Route path="/reports/:id" element={<ReportView />} />

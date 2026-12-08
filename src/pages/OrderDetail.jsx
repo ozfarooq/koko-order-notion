@@ -13,11 +13,10 @@ import { listParent, listItem } from '../ui/motion'
 import { useAuth } from '../auth/AuthContext'
 import { FEATURES } from '../app/nav'
 import OrderPayments from './orders/OrderPayments'
-import { TraxBookModal, TraxShipment } from './orders/TraxBooking'
+import { CourierBookModal, CourierShipment, TrackingNumberModal } from './orders/CourierBooking'
 import CustomerMessages from './orders/CustomerMessages'
-import { traxCancel } from '../data/storage'
+import { shipmentCancel } from '../data/storage'
 import { confirmDialog } from '../ui/dialog'
-import { promptDialog } from '../ui/dialog'
 
 const waLink = (phone) => {
   const d = (phone || '').replace(/\D/g, '')
@@ -72,19 +71,17 @@ export default function OrderDetail() {
   useEffect(() => { load() }, [load])
 
   const [restocking, setRestocking] = useState(false)
-  // Trax tracking number (matches courier settlements to orders)
-  const editTracking = async () => {
-    const v = await promptDialog({ title: 'Trax tracking number', message: 'The number on the Trax airway bill for this parcel. It is shown on the order and links it to Trax settlements.', label: 'Tracking number', defaultValue: order.trackingNumber || '', placeholder: 'e.g. 22320263606690' })
-    if (v === null) return
-    try { setOrder(await updateOrder(id, { trackingNumber: v })); toast.success('Saved') } catch (err) { toast.error(err.message) }
-  }
+  // A tracking number booked on the courier's own site, typed in with its courier
+  const [typing, setTyping] = useState(false)
+  const saveTracking = async ({ trackingNumber, courier }) => { setOrder(await updateOrder(id, { trackingNumber, courier })); toast.success('Saved') }
 
   const [booking, setBooking] = useState(false)
-  const [traxBusy, setTraxBusy] = useState(null)
-  const cancelTrax = async () => {
-    if (!(await confirmDialog('Trax cancels the parcel and the order loses its tracking number. You can book it again afterwards.', { title: `Cancel Trax booking ${order.trackingNumber}?`, confirmLabel: 'Cancel booking', cancelLabel: 'Keep it', danger: true }))) return
-    setTraxBusy('cancel')
-    try { const r = await traxCancel(id); setOrder(r.order); toast.success(`Trax booking ${r.cancelled} cancelled`) } catch (err) { toast.error(err.message, { duration: 10000 }) } finally { setTraxBusy(null) }
+  const [shipBusy, setShipBusy] = useState(null)
+  const courierName = order?.shipment?.courierName || 'Courier'
+  const cancelShipment = async () => {
+    if (!(await confirmDialog(`${courierName} cancels the parcel and the order loses its tracking number. You can book it again afterwards.`, { title: `Cancel ${courierName} booking ${order.trackingNumber}?`, confirmLabel: 'Cancel booking', cancelLabel: 'Keep it', danger: true }))) return
+    setShipBusy('cancel')
+    try { const r = await shipmentCancel(id); setOrder(r.order); toast.success(`${courierName} booking ${r.cancelled} cancelled`) } catch (err) { toast.error(err.message, { duration: 10000 }) } finally { setShipBusy(null) }
   }
 
   const changeStatus = async (status) => {
@@ -199,8 +196,8 @@ export default function OrderDetail() {
           )}
 
           {order.trackingNumber && (
-            <Card icon={Truck} title="Trax shipment">
-              <TraxShipment orderId={id} trackingNumber={order.trackingNumber} order={order} />
+            <Card icon={Truck} title={`${courierName} shipment`}>
+              <CourierShipment orderId={id} trackingNumber={order.trackingNumber} order={order} />
             </Card>
           )}
 
@@ -229,7 +226,7 @@ export default function OrderDetail() {
           </Card>
 
           <Card icon={MessageCircle} title="Customer messages">
-            <CustomerMessages orderId={id} refreshKey={`${order.status}|${order.trackingNumber}|${order.traxStatus}|${order.balanceDue}`} />
+            <CustomerMessages orderId={id} refreshKey={`${order.status}|${order.trackingNumber}|${order.shipment?.status || ''}|${order.balanceDue}`} />
           </Card>
 
           {order.orderType === 'PR' ? (
@@ -261,16 +258,16 @@ export default function OrderDetail() {
           <Card icon={Truck} title="Delivery">
             <div className="space-y-2 text-sm">
               <div className="flex justify-between"><span className="text-muted">Due</span><span className="font-semibold text-ink">{fmtDate(order.deliveryDate)}</span></div>
-              <div className="flex items-center justify-between gap-2"><span className="text-muted">Trax tracking</span>
+              <div className="flex items-center justify-between gap-2"><span className="text-muted">{order.shipment ? `${courierName} tracking` : 'Tracking'}</span>
                 <span className="flex items-center gap-1.5">
                   <span className="font-mono text-xs text-ink">{order.trackingNumber || <span className="font-sans text-faint">—</span>}</span>
-                  {can('orders:write') && !order.traxBookedAt && <button className="text-xs font-semibold text-accent" onClick={editTracking}>{order.trackingNumber ? 'Change' : 'Add'}</button>}
+                  {can('orders:write') && !order.shipment?.bookedAt && <button className="text-xs font-semibold text-accent" onClick={() => setTyping(true)}>{order.trackingNumber ? 'Change' : 'Add'}</button>}
                 </span></div>
               <div className="flex flex-wrap gap-2 pt-1">
                 {!order.trackingNumber && can('orders:write') && order.status !== 'Cancelled' && order.status !== 'Returned' && (
-                  <button className="btn-primary px-3 py-1.5 text-xs" onClick={() => setBooking(true)}><Truck size={14} />Book with Trax</button>
+                  <button className="btn-primary px-3 py-1.5 text-xs" onClick={() => setBooking(true)}><Truck size={14} />Book courier</button>
                 )}
-                {order.traxBookedAt && can('orders:write') && <button className="px-2 py-1.5 text-xs font-semibold text-rose-600 hover:underline" onClick={cancelTrax} disabled={!!traxBusy}>{traxBusy === 'cancel' ? 'Cancelling…' : 'Cancel booking'}</button>}
+                {order.shipment?.bookedAt && can('orders:write') && <button className="px-2 py-1.5 text-xs font-semibold text-rose-600 hover:underline" onClick={cancelShipment} disabled={!!shipBusy}>{shipBusy === 'cancel' ? 'Cancelling…' : 'Cancel booking'}</button>}
               </div>
               {(order.address || order.city) && (
                 <p className="flex gap-2 text-ink-soft"><MapPin size={14} className="mt-0.5 flex-shrink-0 text-faint" /><span className="whitespace-pre-wrap">{[order.address, order.city, order.country || 'Pakistan'].filter(Boolean).join('\n')}</span></p>
@@ -280,7 +277,8 @@ export default function OrderDetail() {
         </div>
       </motion.div>
 
-      <TraxBookModal open={booking} orderId={id} onClose={() => setBooking(false)} onBooked={(o) => o && setOrder(o)} />
+      <CourierBookModal open={booking} orderId={id} onClose={() => setBooking(false)} onBooked={(o) => o && setOrder(o)} />
+      <TrackingNumberModal open={typing} order={order} onClose={() => setTyping(false)} onSave={saveTracking} />
       <RestockModal open={restocking} order={order} onClose={() => setRestocking(false)} />
 
       <Modal open={confirmDelete} onClose={() => setConfirmDelete(false)} title={`Delete ${order.orderNumber}?`} size="sm"

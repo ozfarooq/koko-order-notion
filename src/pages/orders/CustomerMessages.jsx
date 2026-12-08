@@ -53,7 +53,7 @@ export default function CustomerMessages({ orderId, refreshKey }) {
           </div>
         )
       })}
-      <p className="text-[11px] text-faint">A failed-delivery message appears here if Trax reports a missed attempt. WhatsApp opens with the message typed in; press Send there. The CRM notes it as sent when you click.</p>
+      <p className="text-[11px] text-faint">A failed-delivery message appears here if the courier reports a missed attempt. WhatsApp opens with the message typed in; press Send there. The CRM notes it as sent when you click.</p>
     </div>
   )
 }

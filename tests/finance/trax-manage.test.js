@@ -1,10 +1,10 @@
-// Trax › Payments (lib/traxManage.js): a Sonic payout read the way Trax's own invoice and the Sonic portal show
+// Trax payouts (the Trax connector, lib/couriers/trax.js): a Sonic payout read the way Trax's own invoice and the Sonic portal show
 // it. Pure tests: no database, no Trax. Figures are shaped like real payouts; tracking numbers are invented.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
 process.env.DATABASE_URL ||= 'postgres://unused@localhost/unused'
-const { payoutFrom, fromSonicRow, stageOf, IBFT } = await import('../../lib/traxManage.js')
+const { payoutFrom, fromExportRow, stageOf, IBFT } = await import('../../lib/couriers/trax.js')
 
 const row = (type, amount, charges, gst, extra = {}) => ({ payment_type: type, amount, total_charges: charges, gst, actual_weight: '0.86', weight_charges: 0, ...extra })
 
@@ -39,9 +39,9 @@ test('before Trax withheld taxes (early 2025) nothing is split off', () => {
 })
 
 test('the Sonic Excel row: bank, status and printed figures, commas and all', () => {
-  const x = fromSonicRow({ bank: ' Bank Alfalah Limited ', status: 'Paid', payable: '29,623', wht: '660.00', sst: '660.00', collection: '33,000.00', charges: '1,687.19', gst: '269.95', paidAt: '2026-06-17 05:02:45' })
+  const x = fromExportRow({ bank: ' Bank Alfalah Limited ', status: 'Paid', payable: '29,623', wht: '660.00', sst: '660.00', collection: '33,000.00', charges: '1,687.19', gst: '269.95', paidAt: '2026-06-17 05:02:45' })
   assert.deepEqual(x, { bank: 'Bank Alfalah Limited', status: 'Paid', collection: 33000, charges: 1687.19, gst: 269.95, payable: 29623, wht: 660, sst: 660, paidAt: '2026-06-17T05:02:45+05:00' })
-  assert.equal(fromSonicRow({ payable: '-100' }).payable, -100)
+  assert.equal(fromExportRow({ payable: '-100' }).payable, -100)
 })
 
 test('Trax statuses fall into the studio\'s stages', () => {

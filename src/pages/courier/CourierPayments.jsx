@@ -1,30 +1,30 @@
-// Trax › Payments: every Trax payout with its parcels, charges, the taxes Trax withheld and what reached the
-// bank. Past payouts come in from the Sonic portal's Excel export (Finance › Payments › Excel) or pasted IDs.
+// Courier › Payments: every courier payout with its parcels, charges, the taxes withheld and what reached the
+// bank. Past payouts come in from the courier's own export (Trax: Sonic › Finance › Payments › Excel) or pasted IDs.
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Wallet, Plus, Upload, FileSpreadsheet, AlertTriangle } from 'lucide-react'
-import { getTraxPayouts, getTraxPayout, addTraxPayouts } from '../../data/storage'
+import { getCourierPayouts, getCourierPayout, addCourierPayouts, getCouriers } from '../../data/storage'
 import { PageHeader, StatCard, Modal, SkeletonRows, EmptyState } from '../../ui/kit'
 import { pkr, pkr2, day, SyncButton, toExcel } from './shared'
 
-export default function TraxPayments() {
+export default function CourierPayments() {
   const [rows, setRows] = useState(null)
   const [params, setParams] = useSearchParams()
   const [adding, setAdding] = useState(false)
-  const open = params.get('payout')
-  const setOpen = (id) => { const n = new URLSearchParams(params); if (id) n.set('payout', id); else n.delete('payout'); setParams(n, { replace: true }) }
-  const load = () => getTraxPayouts().then(setRows).catch((e) => toast.error(e.message))
+  const open = params.get('payout') ? { courier: params.get('courier') || 'trax', id: params.get('payout') } : null
+  const setOpen = (r) => { const n = new URLSearchParams(params); if (r) { n.set('courier', r.courier); n.set('payout', r.paymentId) } else { n.delete('courier'); n.delete('payout') } setParams(n, { replace: true }) }
+  const load = () => getCourierPayouts().then(setRows).catch((e) => toast.error(e.message))
   useEffect(() => { load() }, [])
 
   const sum = (k) => (rows || []).reduce((t, r) => t + (Number(r[k]) || 0), 0)
-  const excel = () => toExcel('Trax payments',
-    ['Paid on', 'Payment ID', 'Bank', 'Status', 'Parcels', 'Delivered', 'Returned', 'Collected', 'Charges', 'GST', 'WHT', 'COD SST', 'IBFT', 'Paid'],
-    rows.map((r) => [day(r.paidAt), r.paymentId, r.bank || '', r.status || '', r.parcels, r.delivered, r.returned, r.collection, r.charges, r.gst, r.wht, r.sst, r.ibft, r.payable]))
+  const excel = () => toExcel('Courier payments',
+    ['Paid on', 'Courier', 'Payment ID', 'Bank', 'Status', 'Parcels', 'Delivered', 'Returned', 'Collected', 'Charges', 'GST', 'WHT', 'COD SST', 'IBFT', 'Paid'],
+    rows.map((r) => [day(r.paidAt), r.courierName, r.paymentId, r.bank || '', r.status || '', r.parcels, r.delivered, r.returned, r.collection, r.charges, r.gst, r.wht, r.sst, r.ibft, r.payable]))
 
   return (
     <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6 lg:p-8">
-      <PageHeader eyebrow="Courier · Trax" title="Payments" icon={Wallet} subtitle="What Trax collected for you, what it kept and what reached the bank"
+      <PageHeader eyebrow="Courier" title="Payments" icon={Wallet} subtitle="What the couriers collected for you, what it kept and what reached the bank"
         actions={<>
           <button className="btn-secondary" onClick={excel} disabled={!rows?.length}><FileSpreadsheet size={15} />Excel</button>
           <SyncButton onDone={load} />
@@ -34,14 +34,14 @@ export default function TraxPayments() {
       {rows && rows.length > 0 && (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatCard label="Collected from customers" value={Math.round(sum('collection'))} prefix="PKR " sub={`${rows.length} payout${rows.length === 1 ? '' : 's'}`} />
-          <StatCard label="Trax charges with GST" value={Math.round(sum('charges') + sum('gst'))} prefix="PKR " sub={`${sum('collection') ? ((sum('charges') + sum('gst')) / sum('collection') * 100).toFixed(1) : 0}% of collections`} />
+          <StatCard label="Courier charges with GST" value={Math.round(sum('charges') + sum('gst'))} prefix="PKR " sub={`${sum('collection') ? ((sum('charges') + sum('gst')) / sum('collection') * 100).toFixed(1) : 0}% of collections`} />
           <StatCard label="Taxes withheld" value={Math.round(sum('wht') + sum('sst'))} prefix="PKR " sub={`WHT ${pkr(sum('wht'))} · COD SST ${pkr(sum('sst'))}`} />
           <StatCard label="Paid to the bank" value={Math.round(sum('payable'))} prefix="PKR " tone="green" sub={`after ${pkr(sum('ibft'))} transfer fees`} />
         </div>
       )}
 
       {!rows ? <SkeletonRows rows={6} /> : !rows.length ? (
-        <EmptyState icon={Wallet} title="No payouts yet" hint="Bring in past payouts from the Sonic portal (Finance › Payments › Excel). New ones are found when you refresh from Trax."
+        <EmptyState icon={Wallet} title="No payouts yet" hint="Bring in past payouts from the courier's own export (Trax: Sonic › Finance › Payments › Excel). New ones are found when you refresh from the couriers."
           action={<button className="btn-primary" onClick={() => setAdding(true)}><Plus size={15} />Add past payouts</button>} />
       ) : (
         <div className="card overflow-x-auto">
@@ -52,9 +52,9 @@ export default function TraxPayments() {
             </tr></thead>
             <tbody className="divide-y divide-line">
               {rows.map((r) => (
-                <tr key={r.paymentId} onClick={() => setOpen(r.paymentId)} className="cursor-pointer hover:bg-subtle/60">
+                <tr key={`${r.courier}:${r.paymentId}`} onClick={() => setOpen(r)} className="cursor-pointer hover:bg-subtle/60">
                   <td className="td whitespace-nowrap">{day(r.paidAt)}</td>
-                  <td className="td font-semibold tabular-nums text-accent">{r.paymentId}{r.status && r.status !== 'Paid' && <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">{r.status}</span>}</td>
+                  <td className="td font-semibold tabular-nums text-accent"><span className="mr-1.5 font-sans text-xs font-semibold text-muted">{r.courierName}</span>{r.paymentId}{r.status && r.status !== 'Paid' && <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">{r.status}</span>}</td>
                   <td className="td whitespace-nowrap text-muted">{(r.bank || '—').replace(/ Limited$/, '')}</td>
                   <td className="td whitespace-nowrap text-right tabular-nums">{r.detailMissing ? <span className="text-faint">—</span> : <>{r.delivered}<span className="text-faint"> delivered</span>{r.returned > 0 && <span className="text-rose-600"> · {r.returned} returned</span>}</>}</td>
                   <td className="td whitespace-nowrap text-right tabular-nums">{pkr(r.collection)}</td>
@@ -74,27 +74,28 @@ export default function TraxPayments() {
         </div>
       )}
 
-      <PayoutModal id={open} onClose={() => setOpen(null)} />
+      <PayoutModal payout={open} onClose={() => setOpen(null)} />
       <AddPayouts open={adding} onClose={() => setAdding(false)} onDone={load} />
     </div>
   )
 }
 
 // One payout: its parcels with the order each belongs to, and how the money adds up
-function PayoutModal({ id, onClose }) {
+function PayoutModal({ payout, onClose }) {
   const [p, setP] = useState(null)
-  useEffect(() => { setP(null); if (id) getTraxPayout(id).then(setP).catch((e) => toast.error(e.message)) }, [id])
-  if (!id) return null
+  const id = payout?.id
+  useEffect(() => { setP(null); if (payout) getCourierPayout(payout.courier, payout.id).then(setP).catch((e) => toast.error(e.message)) }, [payout?.courier, payout?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!payout) return null
   const line = (label, v, strong, minus) => (
     <div className={`flex justify-between gap-3 py-1 ${strong ? 'border-t border-line pt-2 font-semibold text-ink' : 'text-ink-soft'}`}><span>{label}</span><span className="whitespace-nowrap tabular-nums">{minus && v ? '− ' : ''}{pkr2(v)}</span></div>
   )
   return (
-    <Modal open onClose={onClose} size="xl" title={`Payout ${id}`} subtitle={p ? `${day(p.paidAt)}${p.bank ? ` · ${p.bank}` : ''}${p.status ? ` · ${p.status}` : ''}` : 'Loading…'}>
+    <Modal open onClose={onClose} size="xl" title={p ? `${p.courierName} Payout ${id}` : `Payout ${id}`} subtitle={p ? `${day(p.paidAt)}${p.bank ? ` · ${p.bank}` : ''}${p.status ? ` · ${p.status}` : ''}` : 'Loading…'}>
       {!p ? <div className="p-5"><SkeletonRows rows={4} /></div> : (
         <div className="grid gap-5 p-5 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div className="min-w-0">
             {p.detailMissing ? (
-              <p className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-200"><AlertTriangle size={16} className="mt-0.5 flex-shrink-0" />Trax's system can't open this early payout, so only its totals from the Sonic export are kept. The parcel list is on the Sonic portal.</p>
+              <p className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-200"><AlertTriangle size={16} className="mt-0.5 flex-shrink-0" />The courier's system can't open this early payout, so only its totals from the courier's export are kept. The parcel list is on the courier's portal.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
@@ -113,13 +114,13 @@ function PayoutModal({ id, onClose }) {
                     ))}
                   </tbody>
                 </table>
-                <p className="mt-2 text-xs text-faint">"Booking" rows are Trax's charges for picking a parcel up; "Delivered" rows carry the cash collected and the cash handling fee. Hover a charge for its parts.</p>
+                <p className="mt-2 text-xs text-faint">"Booking" rows are the courier's charges for picking a parcel up; "Delivered" rows carry the cash collected and the cash handling fee. Hover a charge for its parts.</p>
               </div>
             )}
           </div>
           <div className="rounded-xl bg-subtle p-4 text-sm">
             {line('Collected from customers', p.collection, true)}
-            {line('Trax charges', p.charges, false, true)}
+            {line(`${p.courierName} charges`, p.charges, false, true)}
             {line('GST on charges', p.gst, false, true)}
             {line('Income tax withheld (WHT 2%)', p.wht, false, true)}
             {line('COD sales tax (2%)', p.sst, false, true)}
@@ -132,9 +133,9 @@ function PayoutModal({ id, onClose }) {
   )
 }
 
-// The Sonic export: find the header row (Payment ID …) and read each payout's row. Pasted text (IDs, or the
+// The courier's export (Trax: the Sonic Excel): find the header row (Payment ID …) and read each payout's row. Pasted text (IDs, or the
 // table copied from the portal) works the same way.
-function readSonicTable(aoa) {
+function readExportTable(aoa) {
   const norm = (c) => String(c ?? '').toLowerCase().replace(/[^a-z]/g, '')
   const h = aoa.findIndex((r) => r.some((c) => norm(c) === 'paymentid'))
   if (h < 0) return null
@@ -152,6 +153,11 @@ function readSonicTable(aoa) {
 }
 
 function AddPayouts({ open, onClose, onDone }) {
+  // Couriers whose payouts the CRM can fetch (switched on, connected)
+  const [couriers, setCouriers] = useState([])
+  const [courier, setCourier] = useState('')
+  useEffect(() => { if (open) getCouriers().then((l) => { const ok = l.filter((c) => c.enabled && c.payouts); setCouriers(ok); setCourier((c) => c || ok.find((x) => x.isDefault)?.code || ok[0]?.code || '') }).catch(() => {}) }, [open])
+  const courierName = couriers.find((c) => c.code === courier)?.name || 'the courier'
   const [text, setText] = useState('')
   const [file, setFile] = useState(null)
   const [busy, setBusy] = useState(null)
@@ -165,8 +171,8 @@ function AddPayouts({ open, onClose, onDone }) {
       const XLSX = await import('xlsx')
       const wb = XLSX.read(await f.arrayBuffer(), { cellDates: false })
       const aoa = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: '' })
-      const rows = readSonicTable(aoa)
-      if (!rows || !Object.keys(rows).length) throw new Error('No "Payment ID" column in this file. Use the Excel button on Sonic › Finance › Payments.')
+      const rows = readExportTable(aoa)
+      if (!rows || !Object.keys(rows).length) throw new Error('No "Payment ID" column in this file. Use the courier\'s payments export (Trax: Sonic › Finance › Payments › Excel).')
       setFile({ name: f.name, rows })
     } catch (e) { toast.error(e.message) }
   }
@@ -174,17 +180,17 @@ function AddPayouts({ open, onClose, onDone }) {
   const run = async () => {
     let rows = file?.rows || {}
     if (!file) {
-      const table = readSonicTable(text.split(/\r?\n/).map((l) => l.split('\t')))
+      const table = readExportTable(text.split(/\r?\n/).map((l) => l.split('\t')))
       rows = table || Object.fromEntries([...text.matchAll(/\b\d{6,8}\b/g)].map((m) => [m[0], null]))
     }
     const ids = Object.keys(rows)
     if (!ids.length) return toast.error('No payment IDs found')
     const added = [], failed = []
     for (let i = 0; i < ids.length; i += 8) {
-      setBusy(`Fetching ${Math.min(i + 8, ids.length)} of ${ids.length} from Trax…`)
+      setBusy(`Fetching ${Math.min(i + 8, ids.length)} of ${ids.length} from ${courierName}…`)
       const batch = ids.slice(i, i + 8)
       try {
-        const r = await addTraxPayouts({ ids: batch, rows: Object.fromEntries(batch.filter((id) => rows[id]).map((id) => [id, rows[id]])) })
+        const r = await addCourierPayouts({ courier, ids: batch, rows: Object.fromEntries(batch.filter((id) => rows[id]).map((id) => [id, rows[id]])) })
         added.push(...r.added); failed.push(...r.failed)
       } catch (e) { failed.push(...batch.map((paymentId) => ({ paymentId, error: e.message }))) }
     }
@@ -192,10 +198,10 @@ function AddPayouts({ open, onClose, onDone }) {
   }
 
   return (
-    <Modal open={open} onClose={busy ? undefined : onClose} title="Add Past Payouts" subtitle="From the Sonic portal: Finance › Payments › Excel"
+    <Modal open={open} onClose={busy ? undefined : onClose} title="Add Past Payouts" subtitle={courier === 'trax' ? 'From the Sonic portal: Finance › Payments › Excel' : `From ${courierName}'s payments export`}
       footer={result ? <button className="btn-primary" onClick={onClose}>Done</button> : <>
         <button className="btn-secondary" onClick={onClose} disabled={!!busy}>Cancel</button>
-        <button className="btn-primary" onClick={run} disabled={!!busy || (!file && !text.trim())}>{busy || 'Fetch from Trax'}</button>
+        <button className="btn-primary" onClick={run} disabled={!!busy || !courier || (!file && !text.trim())}>{busy || `Fetch from ${courierName}`}</button>
       </>}>
       <div className="space-y-4 p-5 text-sm">
         {result ? (
@@ -207,17 +213,23 @@ function AddPayouts({ open, onClose, onDone }) {
             </div>}
           </div>
         ) : <>
+          {couriers.length > 1 && (
+            <label className="block text-xs font-semibold text-muted">Courier
+              <select className="input mt-1" value={courier} onChange={(e) => setCourier(e.target.value)}>{couriers.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select>
+            </label>
+          )}
+          {!couriers.length && <p className="rounded-lg bg-amber-50 p-3 text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">No switched-on courier can fetch payouts yet (Admin › Couriers).</p>}
           <button type="button" onClick={() => input.current?.click()} className="flex w-full flex-col items-center gap-1.5 rounded-xl border-2 border-dashed border-line p-5 text-center transition hover:border-accent/50 hover:bg-subtle">
             <Upload size={20} className="text-accent" />
-            <span className="font-semibold text-ink">{file ? file.name : 'Upload the Sonic Excel file'}</span>
+            <span className="font-semibold text-ink">{file ? file.name : `Upload ${courierName}'s payments Excel file`}</span>
             <span className="text-xs text-muted">{file ? `${Object.keys(file.rows).length} payouts found` : 'The bank, status and totals in the file are kept with each payout'}</span>
           </button>
           <input ref={input} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={(e) => pick(e.target.files?.[0])} />
           {!file && <>
-            <p className="text-center text-xs text-faint">or paste payment IDs (or the table copied from Sonic)</p>
+            <p className="text-center text-xs text-faint">or paste payment IDs (or the table copied from the courier's portal)</p>
             <textarea className="input min-h-[96px] font-mono text-xs" placeholder={'1777890\n1776131\n…'} value={text} onChange={(e) => setText(e.target.value)} />
           </>}
-          <p className="text-xs text-muted">Each payout is fetched from Trax with all its parcels and charges. Adding one again just refreshes it.</p>
+          <p className="text-xs text-muted">Each payout is fetched from the courier with all its parcels and charges. Adding one again just refreshes it.</p>
         </>}
       </div>
     </Modal>

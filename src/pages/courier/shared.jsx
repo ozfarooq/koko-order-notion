@@ -1,8 +1,8 @@
-// Shared bits for the Trax screens (Overview, Bookings, Payments)
+// Shared bits for the Courier screens (Overview, Bookings, Payments), any courier
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { RefreshCw } from 'lucide-react'
-import { syncTrax } from '../../data/storage'
+import { syncCouriers } from '../../data/storage'
 
 export const STAGES = ['Awaiting pickup', 'In transit', 'Delivery problem', 'Delivered', 'Returned', 'Cancelled']
 
@@ -19,26 +19,26 @@ export function StageBadge({ stage }) {
   return <span className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${STAGE_TONE[stage] || STAGE_TONE['Not tracked']}`}>{stage}</span>
 }
 
-// Trax's status text without the "Shipment - " prefix
+// The courier's status text without the "Shipment - " prefix
 export const statusShort = (s) => String(s || '').replace(/^Shipment\s*-\s*/i, '') || '—'
 
 export const pkr = (v) => (v == null ? '—' : `PKR ${Math.round(Number(v)).toLocaleString('en-PK')}`)
 export const pkr2 = (v) => (v == null ? '—' : `PKR ${Number(v).toLocaleString('en-PK', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`)
 export const day = (d) => (d ? new Date(d).toLocaleDateString('en-PK', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Karachi' }) : '—')
 
-// Statuses of open parcels from Trax, and any new payouts
+// Statuses of open parcels from the couriers, and any new payouts
 export function SyncButton({ onDone }) {
   const [busy, setBusy] = useState(false)
   const run = async () => {
     setBusy(true)
     try {
-      const r = await syncTrax()
+      const r = await syncCouriers()
       const added = r.payouts?.added?.length || 0
-      toast.success(`Updated ${r.statuses.updated} parcel${r.statuses.updated === 1 ? '' : 's'} from Trax${added ? ` · ${added} new payout${added === 1 ? '' : 's'}` : ''}`)
+      toast.success(`Updated ${r.statuses.updated} parcel${r.statuses.updated === 1 ? '' : 's'} from the couriers${added ? ` · ${added} new payout${added === 1 ? '' : 's'}` : ''}`)
       onDone?.()
     } catch (e) { toast.error(e.message) } finally { setBusy(false) }
   }
-  return <button className="btn-secondary" onClick={run} disabled={busy}><RefreshCw size={15} className={busy ? 'animate-spin' : ''} />{busy ? 'Checking Trax…' : 'Refresh from Trax'}</button>
+  return <button className="btn-secondary" onClick={run} disabled={busy}><RefreshCw size={15} className={busy ? 'animate-spin' : ''} />{busy ? 'Checking couriers…' : 'Refresh from couriers'}</button>
 }
 
 // One sheet to Excel
@@ -49,3 +49,6 @@ export async function toExcel(name, header, rows) {
   XLSX.utils.book_append_sheet(wb, ws, name.slice(0, 31))
   XLSX.writeFile(wb, `Koko ${name} ${new Date().toISOString().slice(0, 10)}.xlsx`)
 }
+
+// A payout's own page link (payouts are numbered per courier)
+export const payoutLink = (courier, id) => `/courier/payments?courier=${encodeURIComponent(courier)}&payout=${id}`
