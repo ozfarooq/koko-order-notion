@@ -4,8 +4,8 @@
 // numbers on orders, until their connection is built. API keys are kept on the server, never here.
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { Truck, CheckCircle2, CircleDashed, KeyRound, ExternalLink, Star } from 'lucide-react'
-import { getCouriers, updateCourier } from '../../data/storage'
+import { Truck, CheckCircle2, CircleDashed, KeyRound, ExternalLink, Star, Activity, Loader2 } from 'lucide-react'
+import { getCouriers, updateCourier, courierDiagnose } from '../../data/storage'
 import { PageHeader, SkeletonRows } from '../../ui/kit'
 import { forgetCouriers } from '../orders/CourierBooking'
 
@@ -58,6 +58,7 @@ export default function CouriersSettings() {
                   </label>
                 </div>
               </div>
+              {c.connector && <ConnectionCheck courier={c} />}
               {c.enabled && SETTINGS[c.code] && <Settings courier={c} fields={SETTINGS[c.code]} busy={saving === c.code} onSave={(settings) => save(c.code, { settings }, `${c.name} settings saved`)} />}
               {c.enabled && !c.connector && (
                 <p className="mt-3 rounded-lg bg-subtle px-3 py-2 text-xs text-muted">Book {c.name} parcels on {c.name}'s own site, then add the tracking number on the order (Delivery › Tracking › Add) and choose {c.name}. Booking from the CRM starts once its connection is built.</p>
@@ -88,6 +89,31 @@ function Settings({ courier, fields, busy, onSave }) {
       <div className="sm:col-span-3">
         <button className="btn-primary px-3 py-1.5 text-xs" disabled={!changed || busy} onClick={() => onSave(v)}>{busy ? 'Saving…' : 'Save settings'}</button>
       </div>
+    </div>
+  )
+}
+
+// Can the CRM's server reach the courier? Run on the live server, so it shows what the CRM sees
+function ConnectionCheck({ courier }) {
+  const [r, setR] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const run = async () => { setBusy(true); setR(null); try { setR(await courierDiagnose(courier.code)) } catch (e) { setR({ error: e.message }) } finally { setBusy(false) } }
+  const line = (label, ok, text) => <p className="flex gap-2"><span className={ok ? 'text-emerald-600' : 'text-rose-600'}>{ok ? '✓' : '✗'}</span><span className="text-muted">{label}</span><span className="text-ink">{text}</span></p>
+  const step = (s) => !s ? null : Array.isArray(s.addresses)
+    ? (s.connect?.ok ? `${s.addresses.join(', ')} · connected in ${s.connect.ms} ms` : `${s.addresses.join(', ')} · ${s.connect?.error || 'no connection'}`)
+    : `address not found (${s.addresses?.error})`
+  return (
+    <div className="mt-3">
+      <button className="btn-secondary px-3 py-1.5 text-xs" onClick={run} disabled={busy}>{busy ? <Loader2 size={13} className="animate-spin" /> : <Activity size={13} />}{busy ? 'Checking…' : 'Check connection'}</button>
+      {r && (r.error ? <p className="mt-2 text-xs text-rose-600">{r.error}</p> : (
+        <div className="mt-2 space-y-1 rounded-lg bg-subtle p-3 font-mono text-[11px]">
+          <p className="text-muted">Server region <span className="text-ink">{r.region}</span> · connects from IP <span className="font-semibold text-ink">{r.outboundIp || 'unknown'}</span></p>
+          {line(courier.name, !!r.trax?.connect?.ok, step(r.trax))}
+          {r.api && line(`${courier.name} API`, r.api.ok, r.api.ok ? `answering (${r.api.cities} cities)` : r.api.error)}
+          {line('Control (google.com)', !!r.control?.connect?.ok, step(r.control))}
+          {!r.trax?.connect?.ok && r.control?.connect?.ok && <p className="pt-1 font-sans text-xs text-amber-700 dark:text-amber-300">The server reaches the internet but not {courier.name}: {courier.name}'s firewall is blocking it. Ask {courier.name} support to allow IP {r.outboundIp || '(shown above)'}.</p>}
+        </div>
+      ))}
     </div>
   )
 }
