@@ -5,7 +5,7 @@ import {
   LogOut, KeyRound, Search, Sun, Moon, ChevronsLeft, ChevronsRight, ChevronDown, Menu, ClipboardList, Kanban, Store, X, LayoutDashboard,
 } from 'lucide-react'
 import { useAuth, homeFor } from '../auth/AuthContext'
-import { getResellers, RESELLERS_CHANGED } from '../data/storage'
+import { getResellers, RESELLERS_CHANGED, getMessagesCount } from '../data/storage'
 import { buildNav, flattenNav } from '../app/nav'
 import CommandPalette from '../app/CommandPalette'
 import ChangePasswordModal from './ChangePasswordModal'
@@ -47,7 +47,10 @@ function SideLink({ item, collapsed, nested }) {
         <>
           {isActive && <motion.span layoutId="nav-active" className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r bg-gold-400" transition={{ duration: 0.3, ease }} />}
           <Icon size={nested ? 15 : 17} className={isActive ? 'text-gold-400' : ''} />
-          {!collapsed && <span className="truncate">{titleCase(item.label)}</span>}
+          {!collapsed && <span className="flex-1 truncate">{titleCase(item.label)}</span>}
+          {item.badge > 0 && (collapsed
+            ? <span className="absolute right-1.5 top-1 h-2 w-2 rounded-full bg-gold-400" />
+            : <span className="rounded-full bg-gold-400/90 px-1.5 text-[10px] font-bold text-plum-950">{item.badge}</span>)}
         </>
       )}
     </NavLink>
@@ -177,7 +180,16 @@ export default function Layout() {
   useEffect(() => { try { localStorage.setItem(COLLAPSE_KEY, collapsed ? '1' : '0') } catch { /* ignore */ } }, [collapsed])
   useEffect(() => { setMoreOpen(false); setMenuFilter('') }, [pathname])
 
-  const sections = useMemo(() => buildNav({ can, user, resellers }), [user, resellers]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Customer messages waiting to go: the count beside the menu item, refreshed on every page change
+  const [messages, setMessages] = useState(0)
+  useEffect(() => {
+    if (!can('orders:read') || user?.role === 'reseller') return
+    const load = () => getMessagesCount().then((r) => setMessages(r.count || 0)).catch(() => {})
+    load()
+    window.addEventListener('koko:messages', load)
+    return () => window.removeEventListener('koko:messages', load)
+  }, [user, pathname]) // eslint-disable-line react-hooks/exhaustive-deps
+  const sections = useMemo(() => buildNav({ can, user, resellers, messages }), [user, resellers, messages]) // eslint-disable-line react-hooks/exhaustive-deps
   const destinations = useMemo(() => flattenNav(sections), [sections])
   const isReseller = user?.role === 'reseller'
   // Enter in the menu search: the first matching screen, or the full search when nothing in the menu matches

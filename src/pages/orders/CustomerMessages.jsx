@@ -21,15 +21,15 @@ export default function CustomerMessages({ orderId, refreshKey }) {
   if (!d) return null
 
   const send = async (s) => {
-    try { await sendOnWhatsApp(orderId, s.key, d.wa, s.text); load() } catch (e) { toast.error(e.message) }
+    try { await sendOnWhatsApp(orderId, s.key, d.wa, s.text); load(); window.dispatchEvent(new Event('koko:messages')) } catch (e) { toast.error(e.message) }
   }
   const copy = (s) => navigator.clipboard.writeText(s.text).then(() => toast.success('Message copied'), () => toast.error("Couldn't copy"))
-  const mark = async (s) => { try { await markMessageSent(orderId, s.key); toast.success('Marked as sent'); load() } catch (e) { toast.error(e.message) } }
+  const mark = async (s) => { try { await markMessageSent(orderId, s.key); toast.success('Marked as sent'); load(); window.dispatchEvent(new Event('koko:messages')) } catch (e) { toast.error(e.message) } }
 
   return (
     <div className="space-y-2">
-      {d.steps.map((s, i) => {
-        const next = !s.sentAt && !s.blocked && d.steps.slice(0, i).every((x) => x.sentAt || x.blocked)
+      {d.steps.filter((s) => !(s.optional && s.blocked && !s.sentAt)).map((s, i, list) => {
+        const next = !s.sentAt && !s.blocked && list.slice(0, i).every((x) => x.sentAt || x.blocked)
         return (
           <div key={s.key} className={`rounded-xl border p-3 ${next ? 'border-emerald-300 bg-emerald-50/50 dark:border-emerald-800 dark:bg-emerald-900/10' : 'border-line'}`}>
             <div className="flex items-center gap-2">
@@ -53,7 +53,7 @@ export default function CustomerMessages({ orderId, refreshKey }) {
           </div>
         )
       })}
-      <p className="text-[11px] text-faint">WhatsApp opens with the message typed in; press Send there. The CRM notes it as sent when you click.</p>
+      <p className="text-[11px] text-faint">A failed-delivery message appears here if Trax reports a missed attempt. WhatsApp opens with the message typed in; press Send there. The CRM notes it as sent when you click.</p>
     </div>
   )
 }

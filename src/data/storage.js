@@ -219,6 +219,7 @@ export const traxAirwayBills = (ids)       => api('/trax/airway-bills', post({ i
 export const getOrderMessages  = (id)       => api(`/orders/${id}/messages`)
 export const markMessageSent   = (id, step) => api(`/orders/${id}/messages/${step}`, post())
 export const getPendingMessages = ()        => api('/messages/pending')
+export const getMessagesCount  = ()        => api('/messages/count')
 // Trax management screens
 export const getTraxOverview  = ()    => api('/trax/overview')
 export const getTraxBookings  = ()    => api('/trax/bookings')

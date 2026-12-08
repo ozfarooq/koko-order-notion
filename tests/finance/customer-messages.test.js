@@ -30,11 +30,20 @@ test('tracking keeps the owner\'s wording; thank you tags Instagram', () => {
 })
 
 test('each message waits for its moment', () => {
-  assert.deepEqual(readiness(order), { confirm: null, tracking: 'Not booked with Trax yet', thanks: 'Trax has not delivered it yet' })
+  assert.deepEqual(readiness(order), { confirm: null, tracking: 'Not booked with Trax yet', retry: 'Only if Trax reports a failed delivery', thanks: 'Trax has not delivered it yet' })
   assert.equal(readiness({ ...order, trackingNumber: '1' }).tracking, null)
   assert.equal(readiness({ ...order, trackingNumber: '1', traxStatus: 'Shipment - Delivered' }).thanks, null)
   assert.equal(readiness({ ...order, trackingNumber: '1', traxStatus: 'Shipment - Delivery Unsuccessful' }).thanks, 'Trax has not delivered it yet')
   assert.ok(readiness({ ...order, status: 'Cancelled' }).confirm)
+})
+
+test('failed delivery: only when Trax reports a missed attempt, with the order link', () => {
+  const t = messages(order, LINK).retry
+  assert.match(t, /^Hi Test,\n\n/); assert.match(t, /could not complete the delivery/); assert.ok(t.includes(LINK))
+  assert.ok(readiness({ ...order, trackingNumber: '1', traxStatus: 'Shipment - Out for Delivery' }).retry)
+  for (const st of ['Shipment - Delivery Unsuccessful (Customer not available)', 'Shipment - Refused by consignee', 'Shipment - Attempted (Address not found)'])
+    assert.equal(readiness({ ...order, trackingNumber: '1', traxStatus: st }).retry, null, st)
+  assert.ok(readiness({ ...order, trackingNumber: '1', traxStatus: 'Shipment - Delivered' }).retry, 'a delivered parcel needs no retry')
 })
 
 test('WhatsApp numbers in international form', () => {

@@ -21,7 +21,7 @@ export const REPORT_GROUPS = [
 
 // One navigation model, used by the sidebar, the phone "More" sheet and the command palette.
 // Items are filtered by permission; reseller sections are built from the resellers in the database.
-export function buildNav({ can, user, resellers = [] }) {
+export function buildNav({ can, user, resellers = [], messages = 0 }) {
   const sections = []
   const isReseller = user?.role === 'reseller'
 
@@ -36,7 +36,7 @@ export function buildNav({ can, user, resellers = [] }) {
       items: [
         { to: '/orders', label: 'Orders', icon: ClipboardList, end: true },
         { to: '/kanban', label: 'Status Board', icon: Kanban },
-        { to: '/messages', label: 'Customer Messages', icon: MessageCircle },
+        { to: '/messages', label: 'Customer Messages', icon: MessageCircle, badge: messages },
         { to: '/orders/new', label: 'New Order', icon: PlusCircle, when: can('orders:write') },
         { to: '/customers', label: 'Customers', icon: Contact, when: FEATURES.customers && can('customers:read') },
         { to: '/catalogue', label: 'Catalogue', icon: Shirt, when: FEATURES.catalogue && can('products:read') },
