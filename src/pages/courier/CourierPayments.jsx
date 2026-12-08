@@ -53,7 +53,7 @@ export default function CourierPayments() {
               <th className="th">Paid on</th><th className="th">Payment ID</th><th className="th">Bank</th><th className="th text-right">Parcels</th>
               <th className="th text-right">Collected</th><th className="th text-right">Charges + GST</th><th className="th text-right">Taxes</th><th className="th text-right">Fee</th><th className="th text-right">Paid</th>
             </tr></thead>
-            <tbody className="divide-y divide-line">
+            <tbody key={courierShown} className="divide-y divide-line">
               {rows.map((r) => (
                 <tr key={`${r.courier}:${r.paymentId}`} onClick={() => setOpen(r)} className="cursor-pointer hover:bg-subtle/60">
                   <td className="td whitespace-nowrap">{day(r.paidAt)}</td>

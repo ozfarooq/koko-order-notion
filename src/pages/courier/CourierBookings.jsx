@@ -31,6 +31,8 @@ export default function CourierBookings() {
   const shown = (rows || []).filter((r) => (stage === 'all' || r.stage === stage)
     && (pay === 'all' || (pay === 'paid' ? r.paidIn && !r.prepaid : !r.paidIn && !r.prepaid && r.stage === 'Delivered'))
     && (!q || `${r.orderNumber} ${r.customer} ${r.trackingNumber} ${r.city}`.toLowerCase().includes(q.toLowerCase())))
+  // The list is drawn afresh for each filter, so no row of an earlier view can linger (seen in one browser)
+  const view = `${courier}|${stage}|${pay}|${q}`
   const total = (k) => shown.reduce((t, r) => t + (Number(r[k]) || 0), 0)
   const toggle = (id) => setPicked((p) => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n })
 
@@ -60,7 +62,7 @@ export default function CourierBookings() {
 
       {!rows ? <SkeletonRows rows={6} /> : !shown.length ? <EmptyState icon={Truck} title="No parcels here" hint={rows.length ? 'Try another filter' : 'Parcels appear here once an order is booked with a courier or has a tracking number'} /> : <>
         {/* Phone: cards */}
-        <div className="space-y-2 md:hidden">
+        <div key={view} className="space-y-2 md:hidden">
           {shown.map((r) => (
             <div key={rowKey(r)} className="card p-3">
               <div className="flex items-start gap-2">
@@ -88,7 +90,7 @@ export default function CourierBookings() {
               <th className="th text-right">Weight</th>
               {money && <><th className="th text-right">COD</th><th className="th text-right">Charges</th><th className="th text-right">Expected payout</th><th className="th">Payout</th></>}
             </tr></thead>
-            <tbody className="divide-y divide-line">
+            <tbody key={view} className="divide-y divide-line">
               {shown.map((r) => (
                 <tr key={rowKey(r)} className="hover:bg-subtle/60">
                   <td className="td">
