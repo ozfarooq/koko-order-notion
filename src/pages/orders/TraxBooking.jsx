@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, useRef } from 'react'
 import { toast } from 'sonner'
 import { Truck, Printer, CheckCircle2, AlertTriangle, Loader2, RefreshCw, Copy, MessageCircle, ExternalLink } from 'lucide-react'
 import { Modal, Field, money } from '../../ui/kit'
-import { traxPreview, traxCities, traxQuote, traxBook, traxAirwayBill, traxAirwayBills, traxDetails, orderShareLink } from '../../data/storage'
+import { traxPreview, traxCities, traxQuote, traxBook, traxAirwayBill, traxAirwayBills, traxDetails, orderShareLink, markMessageSent } from '../../data/storage'
 import { openFileData } from '../../utils/fileUpload'
 
 let citiesCache = null
@@ -35,7 +35,7 @@ export function ShareTrackingLink({ orderId, orderNumber, customer, phone, track
       <div className="flex flex-wrap items-center gap-2">
         <input readOnly value={url} onFocus={(e) => e.target.select()} className="input min-w-0 flex-1 py-1.5 font-mono text-[11px]" />
         <button type="button" className="btn-secondary px-2.5 py-1.5 text-xs" onClick={copy} title="Copies the message with the link"><Copy size={13} />Copy message</button>
-        <a className="btn-secondary px-2.5 py-1.5 text-xs" target="_blank" rel="noreferrer" href={`https://wa.me/${wa}?text=${encodeURIComponent(text)}`}><MessageCircle size={13} />WhatsApp</a>
+        <a className="btn-secondary px-2.5 py-1.5 text-xs" target="_blank" rel="noreferrer" href={`https://wa.me/${wa}?text=${encodeURIComponent(text)}`} onClick={() => markMessageSent(orderId, 'tracking').catch(() => {})}><MessageCircle size={13} />WhatsApp</a>
         <a className="btn-secondary px-2.5 py-1.5 text-xs" target="_blank" rel="noreferrer" href={url}><ExternalLink size={13} />Open</a>
       </div>
       <p className="mt-1 text-[11px] text-faint">For this customer only: it opens their order tracking on track.kokoatelier.com, never the CRM. Email, phone and house address stay hidden, and the link stops working 30 days after delivery.</p>

@@ -14,6 +14,7 @@ import { useAuth } from '../auth/AuthContext'
 import { FEATURES } from '../app/nav'
 import OrderPayments from './orders/OrderPayments'
 import { TraxBookModal, TraxShipment } from './orders/TraxBooking'
+import CustomerMessages from './orders/CustomerMessages'
 import { traxCancel } from '../data/storage'
 import { confirmDialog } from '../ui/dialog'
 import { promptDialog } from '../ui/dialog'
@@ -225,6 +226,10 @@ export default function OrderDetail() {
               {order.email && <a href={`mailto:${order.email}`} className="flex items-center gap-2 truncate text-ink-soft hover:text-accent"><Mail size={14} className="text-faint" />{order.email}</a>}
             </div>
             {wa && <a href={wa} target="_blank" rel="noreferrer" className="btn-secondary mt-4 w-full"><MessageCircle size={15} className="text-emerald-600" />WhatsApp</a>}
+          </Card>
+
+          <Card icon={MessageCircle} title="Customer messages">
+            <CustomerMessages orderId={id} refreshKey={`${order.status}|${order.trackingNumber}|${order.traxStatus}|${order.balanceDue}`} />
           </Card>
 
           {order.orderType === 'PR' ? (

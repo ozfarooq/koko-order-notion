@@ -40,6 +40,7 @@ const EntryView       = lazy(() => import('./pages/finance/EntryView'))
 const FinanceSettings = lazy(() => import('./pages/finance/FinanceSettings'))
 const FinanceReports  = lazy(() => import('./pages/finance/Reports'))
 const TraxOverview    = lazy(() => import('./pages/trax/TraxOverview'))
+const MessagesQueue   = lazy(() => import('./pages/orders/MessagesQueue'))
 const TraxBookings    = lazy(() => import('./pages/trax/TraxBookings'))
 const TraxPayments    = lazy(() => import('./pages/trax/TraxPayments'))
 const Ledgers         = lazy(() => import('./pages/finance/Ledgers'))
@@ -198,6 +199,7 @@ export default function App() {
                 <Route path="/fashion-collage" element={<LegacyReseller to="/stock" />} />
                 <Route path="/reports/fc-inventory" element={<LegacyReseller to="/reports/inventory" />} />
                 <Route path="/reports/fc-photos" element={<LegacyReseller to="/reports/product-sheet" />} />
+                <Route path="/messages" element={<Require permission="orders:read"><MessagesQueue /></Require>} />
                 <Route path="/trax" element={<Require permission="dashboard:money"><TraxOverview /></Require>} />
                 <Route path="/trax/bookings" element={<Require permission="orders:read"><TraxBookings /></Require>} />
                 <Route path="/trax/payments" element={<Require permission="dashboard:money"><TraxPayments /></Require>} />

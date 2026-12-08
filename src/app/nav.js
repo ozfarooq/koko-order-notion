@@ -1,7 +1,7 @@
 import {
   LayoutDashboard, ClipboardList, Kanban, PlusCircle, Users, Store, FileText, Images, Contact, Shirt,
   Truck, ReceiptText, Settings, Building2, Boxes, HelpCircle, BookOpen, Settings2, BarChart3, Library, Receipt, ShoppingBasket, HandCoins, UserCog, Inbox, Banknote, Target, Cpu, Workflow, Palette, Database, Map, Landmark, Calculator, CalendarCheck, Scale,
-  ShoppingBag, Scissors, Wallet,
+  ShoppingBag, Scissors, Wallet, MessageCircle,
 } from 'lucide-react'
 
 // Screens switched on as each phase ships
@@ -36,6 +36,7 @@ export function buildNav({ can, user, resellers = [] }) {
       items: [
         { to: '/orders', label: 'Orders', icon: ClipboardList, end: true },
         { to: '/kanban', label: 'Status Board', icon: Kanban },
+        { to: '/messages', label: 'Customer Messages', icon: MessageCircle },
         { to: '/orders/new', label: 'New Order', icon: PlusCircle, when: can('orders:write') },
         { to: '/customers', label: 'Customers', icon: Contact, when: FEATURES.customers && can('customers:read') },
         { to: '/catalogue', label: 'Catalogue', icon: Shirt, when: FEATURES.catalogue && can('products:read') },

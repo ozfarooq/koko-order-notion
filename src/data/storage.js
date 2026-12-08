@@ -215,6 +215,10 @@ export const traxRefresh     = (id)        => api(`/orders/${id}/trax/refresh`, 
 export const traxRefreshAll  = ()          => api('/trax/refresh', post())
 export const traxAirwayBill  = (id)        => api(`/orders/${id}/trax/airway-bill`)
 export const traxAirwayBills = (ids)       => api('/trax/airway-bills', post({ ids }))
+// Customer WhatsApp messages
+export const getOrderMessages  = (id)       => api(`/orders/${id}/messages`)
+export const markMessageSent   = (id, step) => api(`/orders/${id}/messages/${step}`, post())
+export const getPendingMessages = ()        => api('/messages/pending')
 // Trax management screens
 export const getTraxOverview  = ()    => api('/trax/overview')
 export const getTraxBookings  = ()    => api('/trax/bookings')
