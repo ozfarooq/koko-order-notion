@@ -15,6 +15,7 @@ const SETTINGS = {
     { key: 'pickupAddressId', label: 'Pickup address ID', hint: 'From Sonic › Pickup addresses (Koko: 468603)', type: 'number' },
     { key: 'service', label: 'Service', hint: 'Rush or Saver Plus', options: ['Rush', 'Saver Plus'] },
     { key: 'instructions', label: 'Default special instructions', hint: 'Printed on every airway bill' },
+    { key: 'payoutBank', label: 'Payout bank', hint: 'Where Trax sends COD payouts (its API leaves the bank out)' },
   ],
 }
 
