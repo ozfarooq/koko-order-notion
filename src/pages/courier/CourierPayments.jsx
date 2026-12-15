@@ -19,7 +19,9 @@ export default function CourierPayments() {
   const load = () => getCourierPayouts().then(setRows).catch((e) => toast.error(e.message))
   useEffect(() => { load() }, [])
 
-  const sum = (k) => (rows || []).reduce((t, r) => t + (Number(r[k]) || 0), 0)
+  // Totals count the payouts that reached the bank; the ones the courier has only processed are shown apart
+  const paid = (rows || []).filter((r) => r.received), coming = (rows || []).filter((r) => !r.received)
+  const sum = (k, list = paid) => list.reduce((t, r) => t + (Number(r[k]) || 0), 0)
   const excel = () => toExcel('Courier payments',
     ['Paid on', 'Courier', 'Payment ID', 'Bank', 'Status', 'Parcels', 'Delivered', 'Returned', 'Collected', 'Charges', 'GST', 'WHT', 'COD SST', 'IBFT', 'Paid'],
     rows.map((r) => [day(r.paidAt), r.courierName, r.paymentId, r.bank || '', r.status || '', r.parcels, r.delivered, r.returned, r.collection, r.charges, r.gst, r.wht, r.sst, r.ibft, r.payable]))
@@ -30,16 +32,16 @@ export default function CourierPayments() {
         actions={<>
           <button className="btn-secondary" onClick={excel} disabled={!rows?.length}><FileSpreadsheet size={15} />Excel</button>
           <CourierPicker />
-          <SyncButton onDone={load} />
+          <SyncButton onDone={load} auto />
           <button className="btn-primary" onClick={() => setAdding(true)}><Plus size={15} />Add past payouts</button>
         </>} />
 
       {rows && rows.length > 0 && (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatCard label="Collected from customers" value={Math.round(sum('collection'))} prefix="PKR " sub={`${rows.length} payout${rows.length === 1 ? '' : 's'}`} />
+          <StatCard label="Collected from customers" value={Math.round(sum('collection'))} prefix="PKR " sub={`${paid.length} payout${paid.length === 1 ? '' : 's'} in the bank`} />
           <StatCard label="Courier charges with GST" value={Math.round(sum('charges') + sum('gst'))} prefix="PKR " sub={`${sum('collection') ? ((sum('charges') + sum('gst')) / sum('collection') * 100).toFixed(1) : 0}% of collections`} />
           <StatCard label="Taxes withheld" value={Math.round(sum('wht') + sum('sst'))} prefix="PKR " sub={`WHT ${pkr(sum('wht'))} · COD SST ${pkr(sum('sst'))}`} />
-          <StatCard label="Paid to the bank" value={Math.round(sum('payable'))} prefix="PKR " tone="green" sub={`after ${pkr(sum('ibft'))} transfer fees`} />
+          <StatCard label="Paid to the bank" value={Math.round(sum('payable'))} prefix="PKR " tone="green" sub={`after ${pkr(sum('ibft'))} transfer fees${coming.length ? ` · ${pkr(sum('payable', coming))} more on its way (${coming.length} not paid yet)` : ''}`} />
         </div>
       )}
 
@@ -55,21 +57,21 @@ export default function CourierPayments() {
             </tr></thead>
             <tbody key={courierShown} className="divide-y divide-line">
               {rows.map((r) => (
-                <tr key={`${r.courier}:${r.paymentId}`} onClick={() => setOpen(r)} className="cursor-pointer hover:bg-subtle/60">
+                <tr key={`${r.courier}:${r.paymentId}`} onClick={() => setOpen(r)} className={`cursor-pointer hover:bg-subtle/60 ${r.received ? '' : 'bg-amber-50/60 dark:bg-amber-900/10'}`}>
                   <td className="td whitespace-nowrap">{day(r.paidAt)}</td>
-                  <td className="td font-semibold tabular-nums text-accent"><span className="mr-1.5 font-sans text-xs font-semibold text-muted">{r.courierName}</span>{r.paymentId}{r.status && r.status !== 'Paid' && <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">{r.status}</span>}</td>
+                  <td className="td font-semibold tabular-nums text-accent"><span className="mr-1.5 font-sans text-xs font-semibold text-muted">{r.courierName}</span>{r.paymentId}{!r.received && <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-900/30 dark:text-amber-200" title="The courier has worked this payout out but not sent the money yet">{r.status} · not in the bank yet</span>}</td>
                   <td className="td whitespace-nowrap text-muted">{(r.bank || '—').replace(/ Limited$/, '')}</td>
                   <td className="td whitespace-nowrap text-right tabular-nums">{r.detailMissing ? <span className="text-faint">—</span> : <>{r.delivered}<span className="text-faint"> delivered</span>{r.returned > 0 && <span className="text-rose-600"> · {r.returned} returned</span>}</>}</td>
                   <td className="td whitespace-nowrap text-right tabular-nums">{pkr(r.collection)}</td>
                   <td className="td whitespace-nowrap text-right tabular-nums">{pkr2(r.charges + r.gst)}</td>
                   <td className="td whitespace-nowrap text-right tabular-nums">{pkr(r.wht + r.sst)}</td>
                   <td className="td whitespace-nowrap text-right tabular-nums text-muted">{pkr(r.ibft)}</td>
-                  <td className={`td whitespace-nowrap text-right font-semibold tabular-nums ${r.payable < 0 ? 'text-rose-600' : 'text-ink'}`}>{pkr(r.payable)}</td>
+                  <td className={`td whitespace-nowrap text-right font-semibold tabular-nums ${!r.received ? 'text-muted' : r.payable < 0 ? 'text-rose-600' : 'text-ink'}`}>{pkr(r.payable)}</td>
                 </tr>
               ))}
             </tbody>
             <tfoot><tr className="border-t-2 border-line font-semibold">
-              <td className="td" colSpan={4}>{rows.length} payouts</td>
+              <td className="td" colSpan={4}>{paid.length} payouts in the bank{coming.length ? <span className="font-normal text-muted"> (not counting {coming.length} not paid yet)</span> : ''}</td>
               <td className="td text-right tabular-nums">{pkr(sum('collection'))}</td><td className="td text-right tabular-nums">{pkr2(sum('charges') + sum('gst'))}</td>
               <td className="td text-right tabular-nums">{pkr(sum('wht') + sum('sst'))}</td><td className="td text-right tabular-nums">{pkr(sum('ibft'))}</td><td className="td text-right tabular-nums">{pkr(sum('payable'))}</td>
             </tr></tfoot>
@@ -128,7 +130,8 @@ function PayoutModal({ payout, onClose }) {
             {line('Income tax withheld (WHT 2%)', p.wht, false, true)}
             {line('COD sales tax (2%)', p.sst, false, true)}
             {line('Bank transfer fee (IBFT)', p.ibft, false, true)}
-            {line('Paid to the bank', p.payable, true)}
+            {line(p.received ? 'Paid to the bank' : 'To be paid to the bank', p.payable, true)}
+            {!p.received && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">{p.courierName} shows this payout as {p.status || 'not paid'}: worked out, but the money hasn't been sent yet. It counts as paid once {p.courierName} marks it Paid (checked each time the courier screens open).</p>}
           </div>
         </div>
       )}

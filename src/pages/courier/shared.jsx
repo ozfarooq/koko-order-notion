@@ -1,5 +1,5 @@
 // Shared bits for the Courier screens (Overview, Bookings, Payments), any courier
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { RefreshCw } from 'lucide-react'
@@ -29,18 +29,29 @@ export const pkr2 = (v) => (v == null ? '—' : `PKR ${Number(v).toLocaleString(
 export const day = (d) => (d ? new Date(d).toLocaleDateString('en-PK', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Karachi' }) : '—')
 
 // Statuses of open parcels from the couriers, and any new payouts
-export function SyncButton({ onDone }) {
+// auto: the page asks the couriers by itself when it opens (at most every 10 minutes in this browser)
+const AUTO_EVERY = 10 * 60e3, AUTO_KEY = 'courier-auto-sync'
+export function SyncButton({ onDone, auto = false }) {
   const [busy, setBusy] = useState(false)
-  const run = async () => {
+  const run = async (quiet) => {
     setBusy(true)
     try {
       const r = await syncCouriers()
-      const added = r.payouts?.added?.length || 0
-      toast.success(`Updated ${r.statuses.updated} parcel${r.statuses.updated === 1 ? '' : 's'} from the couriers${added ? ` · ${added} new payout${added === 1 ? '' : 's'}` : ''}`)
+      try { localStorage.setItem(AUTO_KEY, String(Date.now())) } catch { /* private window */ }
+      const added = r.payouts?.added?.length || 0, paidNow = (r.payouts?.updated || []).filter((x) => /^paid$/i.test(x.status)).length
+      const news = [added && `${added} new payout${added === 1 ? '' : 's'}`, paidNow && `${paidNow} payout${paidNow === 1 ? '' : 's'} now paid`].filter(Boolean).join(' · ')
+      if (!quiet) toast.success(`Updated ${r.statuses.updated} parcel${r.statuses.updated === 1 ? '' : 's'} from the couriers${news ? ` · ${news}` : ''}`)
+      else if (news) toast.success(`From the couriers: ${news}`)
       onDone?.()
-    } catch (e) { toast.error(e.message) } finally { setBusy(false) }
+    } catch (e) { if (!quiet) toast.error(e.message) } finally { setBusy(false) }
   }
-  return <button className="btn-secondary" onClick={run} disabled={busy}><RefreshCw size={15} className={busy ? 'animate-spin' : ''} />{busy ? 'Checking couriers…' : 'Refresh from couriers'}</button>
+  useEffect(() => {
+    if (!auto) return
+    let last = 0
+    try { last = Number(localStorage.getItem(AUTO_KEY)) || 0 } catch { /* private window */ }
+    if (Date.now() - last > AUTO_EVERY) run(true)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return <button className="btn-secondary" onClick={() => run(false)} disabled={busy}><RefreshCw size={15} className={busy ? 'animate-spin' : ''} />{busy ? 'Checking couriers…' : 'Refresh from couriers'}</button>
 }
 
 // One sheet to Excel

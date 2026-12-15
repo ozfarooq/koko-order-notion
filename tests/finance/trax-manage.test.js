@@ -54,3 +54,14 @@ test('Trax statuses fall into the studio\'s stages', () => {
   assert.equal(stageOf('Shipment - Cancelled'), 'Cancelled')
   assert.equal(stageOf(null), 'Not tracked')
 })
+
+test('payout statuses from Sonic /payments: Processed until every line is Paid', async () => {
+  const { payoutStatusesFrom } = await import('../../lib/couriers/trax.js')
+  const { isReceived } = await import('../../lib/courierManage.js')
+  const m = payoutStatusesFrom({ payments: {
+    '900000000001': [{ payment_id: 9000010, payment_status: 'Paid', payment_type: 'Arrival' }, { payment_id: 9000010, payment_status: 'Paid', payment_type: 'Delivered' }],
+    '900000000002': [{ payment_id: 9000010, payment_status: 'Paid', payment_type: 'Arrival' }, { payment_id: 9000011, payment_status: 'Processed', payment_type: 'Delivered' }],
+  } })
+  assert.equal(m.get('9000010'), 'Paid'); assert.equal(m.get('9000011'), 'Processed')
+  assert.equal(isReceived('Paid'), true); assert.equal(isReceived('Processed'), false); assert.equal(isReceived(null), true)
+})

@@ -48,7 +48,7 @@ export default function CourierBookings() {
           {picked.size > 0 && <button className="btn-secondary" onClick={() => printAirwayBills([...new Set((rows || []).filter((r) => picked.has(rowKey(r))).map((r) => r.id))])}><Printer size={15} />Print {picked.size} airway bill{picked.size === 1 ? '' : 's'}</button>}
           <button className="btn-secondary" onClick={excel} disabled={!shown.length}><FileSpreadsheet size={15} />Excel</button>
           <CourierPicker />
-          <SyncButton onDone={load} />
+          <SyncButton onDone={load} auto />
         </>} />
 
       <div className="flex flex-wrap items-center gap-2">
@@ -77,6 +77,7 @@ export default function CourierBookings() {
                 <span>{statusShort(r.status)} · {day(r.statusAt)}</span>
                 {money && <span>COD {pkr(r.collect)}</span>}
                 {money && r.paidIn && <span className="font-semibold text-emerald-700 dark:text-emerald-300">Paid · #{r.paidIn.paymentId}</span>}
+                {money && r.payoutComing && <span className="font-semibold text-amber-700 dark:text-amber-300">{r.payoutComing.status || 'Processed'} · #{r.payoutComing.paymentId}, not in the bank yet</span>}
               </div>
             </div>
           ))}
@@ -115,6 +116,8 @@ export default function CourierBookings() {
                         : <span className="text-xs text-muted" title="Prepaid: the courier collects nothing, and takes its charges from a later COD payout">Charges to be taken</span>)
                       : r.paidIn
                       ? <Link to={payoutLink(r.paidIn.courier, r.paidIn.paymentId)} className="text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-300">Paid #{r.paidIn.paymentId}<span className="block font-normal text-muted">{day(r.paidIn.paidAt)}</span></Link>
+                      : r.payoutComing
+                      ? <Link to={payoutLink(r.payoutComing.courier, r.payoutComing.paymentId)} className="text-xs font-semibold text-amber-700 hover:underline dark:text-amber-300" title="The courier has worked this payout out but not sent the money yet">{r.payoutComing.status || 'Processed'} #{r.payoutComing.paymentId}<span className="block font-normal text-muted">not in the bank yet</span></Link>
                       : r.stage === 'Delivered' ? <span className="text-xs font-semibold text-amber-700 dark:text-amber-300">Awaiting payout</span> : <span className="text-xs text-faint">—</span>}</td>
                   </>}
                 </tr>

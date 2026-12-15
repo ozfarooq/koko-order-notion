@@ -20,11 +20,11 @@ export default function CourierOverview() {
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
       <PageHeader eyebrow="Courier" title="Overview" icon={Truck} subtitle={d?.lastSync ? `Statuses last read from the couriers ${new Date(d.lastSync).toLocaleString('en-PK', { dateStyle: 'medium', timeStyle: 'short' })}` : 'Parcels, payouts and what needs a look'}
-        actions={<><CourierPicker /><SyncButton onDone={load} /></>} />
+        actions={<><CourierPicker /><SyncButton onDone={load} auto /></>} />
       {!d ? <SkeletonCards count={4} /> : <>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatCard label="On the way" value={d.stages['Awaiting pickup'] + d.stages['In transit']} sub={`${d.stages['Awaiting pickup']} awaiting pickup · ${d.stages['In transit']} in transit`} />
-          <StatCard label="Owed to you (delivered, not paid)" value={Math.round(d.awaitingPayout.expected)} prefix="PKR " tone="orange" sub={`${d.awaitingPayout.parcels} parcel${d.awaitingPayout.parcels === 1 ? '' : 's'} · ${pkr(d.awaitingPayout.collect)} collected`} />
+          <StatCard label="Owed to you (delivered, not paid)" value={Math.round(d.awaitingPayout.expected)} prefix="PKR " tone="orange" sub={`${d.awaitingPayout.parcels} parcel${d.awaitingPayout.parcels === 1 ? '' : 's'} · ${pkr(d.awaitingPayout.collect)} collected${d.onTheWay?.payouts ? ` · ${pkr(d.onTheWay.paid)} processed, not in the bank yet` : ''}`} />
           <StatCard label="Paid this month" value={Math.round(d.month.paid)} prefix="PKR " tone="green" sub={`${d.month.payouts} payout${d.month.payouts === 1 ? '' : 's'} · charges ${pkr(d.month.charges)}`} />
           <StatCard label="Paid all time" value={Math.round(d.allTime.paid)} prefix="PKR " sub={`${d.allTime.payouts} payouts · ${pkr(d.allTime.collection)} collected`} />
         </div>
@@ -89,7 +89,8 @@ export default function CourierOverview() {
                   <Link to={payoutLink(p.courier, p.paymentId)} className="flex items-center gap-3 py-2 text-sm hover:bg-subtle/60">
                     <span className="w-28 text-muted">{day(p.paidAt)}</span>
                     <span className="flex-1 font-semibold tabular-nums text-ink">{p.courierName} #{p.paymentId}<span className="ml-2 font-normal text-muted">{p.delivered} delivered{p.returned ? ` · ${p.returned} returned` : ''}</span></span>
-                    <span className="font-semibold tabular-nums text-ink">{pkr(p.payable)}</span>
+                    {!p.received && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">{p.status || 'Not paid'} · not in the bank yet</span>}
+                    <span className={`font-semibold tabular-nums ${p.received ? 'text-ink' : 'text-muted'}`}>{pkr(p.payable)}</span>
                   </Link>
                 </li>
               ))}
