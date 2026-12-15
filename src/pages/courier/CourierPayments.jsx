@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Wallet, Plus, Upload, FileSpreadsheet, AlertTriangle } from 'lucide-react'
-import { getCourierPayouts, getCourierPayout, addCourierPayouts, getCouriers } from '../../data/storage'
+import { getCourierPayouts, getCourierPayout, addCourierPayouts, getCouriers, getPayoutBooks, postPayoutBooks } from '../../data/storage'
+import { useAuth } from '../../auth/AuthContext'
 import { PageHeader, StatCard, Modal, SkeletonRows, EmptyState } from '../../ui/kit'
 import { pkr, pkr2, day, SyncButton, toExcel, CourierPicker, useCourierFilter } from './shared'
 
@@ -85,6 +86,35 @@ export default function CourierPayments() {
   )
 }
 
+// Is the payout in the books? Posted by itself once the courier pays it; a problem (an amount that doesn't
+// match what the order owes, say) waits here for a person, with a button to try again after fixing it
+function PayoutBooks({ payout: p }) {
+  const { can } = useAuth()
+  const [b, setB] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const load = () => getPayoutBooks(p.courier, p.paymentId).then(setB).catch(() => setB(null))
+  useEffect(() => { if (can('finance:read')) load() }, [p.courier, p.paymentId]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!b) return null
+  const post = async () => {
+    setBusy(true)
+    try {
+      const r = await postPayoutBooks(p.courier, p.paymentId)
+      toast.success(r.skipped || `Posted to the books${r.ordersPaid?.length ? ` · ${r.ordersPaid.join(', ')} now Paid` : ''}`)
+      load()
+    } catch (e) { toast.error(e.message); load() } finally { setBusy(false) }
+  }
+  return (
+    <div className="mt-3 border-t border-line pt-3 text-xs">
+      {b.posted
+        ? <p className="font-semibold text-emerald-700 dark:text-emerald-300">In the books{b.entryNo ? ` · entry ${b.entryNo}` : ''}</p>
+        : <>
+          <p className={b.problem ? 'text-rose-600' : 'text-muted'}>{b.problem ? `Not in the books: ${b.problem}` : 'Not in the books (paid before the books start, or added from the export)'}</p>
+          {can('finance:post') && <button className="btn-secondary mt-2 px-3 py-1.5 text-xs" onClick={post} disabled={busy}>{busy ? 'Posting…' : 'Post to the books'}</button>}
+        </>}
+    </div>
+  )
+}
+
 // One payout: its parcels with the order each belongs to, and how the money adds up
 function PayoutModal({ payout, onClose }) {
   const [p, setP] = useState(null)
@@ -132,6 +162,7 @@ function PayoutModal({ payout, onClose }) {
             {line('Bank transfer fee (IBFT)', p.ibft, false, true)}
             {line(p.received ? 'Paid to the bank' : 'To be paid to the bank', p.payable, true)}
             {!p.received && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">{p.courierName} shows this payout as {p.status || 'not paid'}: worked out, but the money hasn't been sent yet. It counts as paid once {p.courierName} marks it Paid (checked each time the courier screens open).</p>}
+            {p.received && p.courier === 'trax' && <PayoutBooks payout={p} />}
           </div>
         </div>
       )}

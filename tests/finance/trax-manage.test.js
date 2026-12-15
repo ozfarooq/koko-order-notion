@@ -65,3 +65,30 @@ test('payout statuses from Sonic /payments: Processed until every line is Paid',
   assert.equal(m.get('9000010'), 'Paid'); assert.equal(m.get('9000011'), 'Processed')
   assert.equal(isReceived('Paid'), true); assert.equal(isReceived('Processed'), false); assert.equal(isReceived(null), true)
 })
+
+test('a paid payout read from the API becomes the invoice Finance › Trax import posts: rows add up, totals match Trax\'s print', async () => {
+  const { settlementFromPayout } = await import('../../lib/courierSettle.js')
+  const { checkSettlement } = await import('../../lib/finance/trax.js')
+  // Shaped like payout 1856076: two booking rows, one delivery of 14,500, and a prepaid booking; payable 12,141
+  const p = payoutFrom(9000020, {
+    invoice_date: '2026-12-11 05:04:06', total_charges: '1447.59', total_gst: '231.62', total_invoice_amount: '12240.79',
+    shipments: [
+      { '900000000021': row('Arrival', 0, '475.62', '76.10') },
+      { '900000000021': row('Delivered', 0, '0', '0') },
+      { '900000000022': row('Arrival', 0, '475.62', '76.10') },
+      { '900000000022': row('Delivered', 14500, '100.00', '16.00') },
+      { '900000000023': row('Arrival', 0, '396.35', '63.42') },
+    ],
+  })
+  p.shipments = p.shipments.map((s, i) => ({ ...s, order: { orderNumber: `SO-90000${i < 2 ? 1 : i < 4 ? 2 : 3}` } }))
+  assert.equal(p.payable, 12141); assert.equal(p.wht, 290); assert.equal(p.sst, 290)
+  const x = settlementFromPayout(p)
+  assert.equal(x.invoiceNo, '9000020'); assert.equal(x.printedOn, '2026-12-11')
+  const chk = checkSettlement(x)
+  assert.deepEqual(chk.problems, [])
+  assert.equal(chk.totals.collection, 1450000); assert.equal(chk.totals.wht, 29000); assert.equal(chk.totals.sst, 29000)
+  assert.equal(chk.totals.charges, 144759); assert.equal(chk.totals.gst, 23162)
+  assert.equal(chk.totals.payable, 1214100); assert.ok(Math.abs(chk.totals.rounding) < 100)
+  const d = x.rows.find((r) => r.kind === 'Delivered' && r.collection)
+  assert.equal(d.netDisbursement, 1380400, 'as printed: 13,804.00 for the delivered row')
+})

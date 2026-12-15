@@ -231,6 +231,8 @@ export const getCourierPayouts  = ()             => api('/courier/payouts')
 export const getCourierPayout   = (courier, id)  => api(`/courier/payouts/${courier}/${id}`)
 export const addCourierPayouts  = (body)         => api('/courier/payouts', post(body))
 export const syncCouriers       = ()             => api('/courier/sync', post())
+export const getPayoutBooks     = (courier, id)  => api(`/courier/payouts/${courier}/${id}/books`)
+export const postPayoutBooks    = (courier, id)  => api(`/courier/payouts/${courier}/${id}/books`, post())
 export const orderShareLink  = (id)        => api(`/orders/${id}/share-link`)
 export const publicTracking  = (token)     => api(`/public/track/${token}`)
 

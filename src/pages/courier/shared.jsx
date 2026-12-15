@@ -39,7 +39,10 @@ export function SyncButton({ onDone, auto = false }) {
       const r = await syncCouriers()
       try { localStorage.setItem(AUTO_KEY, String(Date.now())) } catch { /* private window */ }
       const added = r.payouts?.added?.length || 0, paidNow = (r.payouts?.updated || []).filter((x) => /^paid$/i.test(x.status)).length
-      const news = [added && `${added} new payout${added === 1 ? '' : 's'}`, paidNow && `${paidNow} payout${paidNow === 1 ? '' : 's'} now paid`].filter(Boolean).join(' · ')
+      const settled = r.payouts?.settled || [], ordersPaid = settled.flatMap((x) => x.ordersPaid || [])
+      const news = [added && `${added} new payout${added === 1 ? '' : 's'}`, paidNow && `${paidNow} payout${paidNow === 1 ? '' : 's'} now paid`,
+        ordersPaid.length && `${ordersPaid.join(', ')} marked Paid`].filter(Boolean).join(' · ')
+      for (const x of settled.filter((s) => s.error)) toast.error(x.error, { duration: 12000 })
       if (!quiet) toast.success(`Updated ${r.statuses.updated} parcel${r.statuses.updated === 1 ? '' : 's'} from the couriers${news ? ` · ${news}` : ''}`)
       else if (news) toast.success(`From the couriers: ${news}`)
       onDone?.()
