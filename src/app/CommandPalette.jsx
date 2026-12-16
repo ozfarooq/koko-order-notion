@@ -98,7 +98,8 @@ export default function CommandPalette({ open, setOpen, destinations }) {
 
                 <Command.Group heading="Go to" className={group}>
                   {destinations
-                    .filter((d) => !query || d.label.toLowerCase().includes(query.toLowerCase()))
+                    // Pages the menu doesn't list (a reseller's tabs) appear once something is typed
+                    .filter((d) => (query ? d.label.toLowerCase().includes(query.toLowerCase()) : !d.hidden))
                     .map((d) => (
                       <Command.Item key={d.to} value={`nav-${d.to}`} onSelect={() => go(d.to)} className={itemCls}>
                         <d.icon size={16} className="text-faint" />

@@ -255,7 +255,7 @@ function AddPayouts({ open, onClose, onDone }) {
               <select className="input mt-1" value={courier} onChange={(e) => setCourier(e.target.value)}>{couriers.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select>
             </label>
           )}
-          {!couriers.length && <p className="rounded-lg bg-amber-50 p-3 text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">No switched-on courier can fetch payouts yet (Admin › Couriers).</p>}
+          {!couriers.length && <p className="rounded-lg bg-amber-50 p-3 text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">No switched-on courier can fetch payouts yet (Settings › Courier accounts).</p>}
           <button type="button" onClick={() => input.current?.click()} className="flex w-full flex-col items-center gap-1.5 rounded-xl border-2 border-dashed border-line p-5 text-center transition hover:border-accent/50 hover:bg-subtle">
             <Upload size={20} className="text-accent" />
             <span className="font-semibold text-ink">{file ? file.name : `Upload ${courierName}'s payments Excel file`}</span>

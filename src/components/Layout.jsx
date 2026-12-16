@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState } from 'react'
 import { Outlet, NavLink, useNavigate, useLocation, Link } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
-  LogOut, KeyRound, Search, Sun, Moon, ChevronsLeft, ChevronsRight, ChevronDown, Menu, ClipboardList, Kanban, Store, X, LayoutDashboard,
+  LogOut, KeyRound, Search, Sun, Moon, ChevronsLeft, ChevronsRight, ChevronDown, Menu, ClipboardList, Kanban, Store, X, LayoutDashboard, PlusCircle,
 } from 'lucide-react'
 import { useAuth, homeFor } from '../auth/AuthContext'
 import { getResellers, RESELLERS_CHANGED, getMessagesCount } from '../data/storage'
-import { buildNav, flattenNav } from '../app/nav'
+import { buildNav, flattenNav, NAV_OPEN_KEY } from '../app/nav'
 import CommandPalette from '../app/CommandPalette'
 import ChangePasswordModal from './ChangePasswordModal'
 import { useTheme } from '../ui/theme'
@@ -48,6 +48,7 @@ function SideLink({ item, collapsed, nested }) {
           {isActive && <motion.span layoutId="nav-active" className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r bg-gold-400" transition={{ duration: 0.3, ease }} />}
           <Icon size={nested ? 15 : 17} className={isActive ? 'text-gold-400' : ''} />
           {!collapsed && <span className="flex-1 truncate">{titleCase(item.label)}</span>}
+          {!collapsed && item.count > 0 && <span className="text-[11px] tabular-nums text-[#F4EFF2]/45">{item.count}</span>}
           {item.badge > 0 && (collapsed
             ? <span className="absolute right-1.5 top-1 h-2 w-2 rounded-full bg-gold-400" />
             : <span className="rounded-full bg-gold-400/90 px-1.5 text-[10px] font-bold text-plum-950">{item.badge}</span>)}
@@ -57,73 +58,53 @@ function SideLink({ item, collapsed, nested }) {
   )
 }
 
-function ResellerGroup({ group, collapsed, defaultOpen }) {
-  const [open, setOpen] = useState(defaultOpen)
-  useEffect(() => { if (defaultOpen) setOpen(true) }, [defaultOpen])
-  if (collapsed) return group.items.slice(0, 2).map((i) => <SideLink key={i.to} item={i} collapsed />)
-  return (
-    <div>
-      <button
-        onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-[#F4EFF2]/85 transition hover:bg-white/5 hover:text-[#F4EFF2]"
-      >
-        <span className="flex-1 truncate">{group.label}</span>
-        {group.badge > 0 && <span className="rounded-full bg-plum-500/20 px-1.5 text-[10px] font-bold text-plum-300">{group.badge}</span>}
-        <ChevronDown size={14} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
-      </button>
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.25, ease }} className="overflow-hidden"
-          >
-            <div className="ml-3 mt-0.5 space-y-0.5 border-l border-white/10 pl-2">
-              {group.items.map((i) => <SideLink key={i.to} item={i} nested />)}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  )
-}
+const OPEN_KEY = NAV_OPEN_KEY
+// The one open section, remembered while working (cleared at sign-in, so a session starts folded)
+const readOpen = () => { try { const v = JSON.parse(localStorage.getItem(OPEN_KEY) || 'null'); return typeof v === 'string' ? v : null } catch { return null } }
+const onPage = (i, pathname) => (i.end ? pathname === i.to : pathname === i.to || pathname.startsWith(`${i.to}/`))
+const inSection = (s, pathname) => (s.base && (pathname === s.base || pathname.startsWith(`${s.base}/`))) || s.items.some((i) => onPage(i, pathname))
+// What is waiting inside a section, shown on its heading while it is folded
+const waiting = (s) => s.items.reduce((n, i) => n + (!i.hidden && i.badge > 0 ? i.badge : 0), 0)
 
-const OPEN_KEY = 'koko-nav-open'
-const readOpen = () => { try { return JSON.parse(localStorage.getItem(OPEN_KEY) || 'null') } catch { return null } }
-const inSection = (s, pathname) => (s.base && (pathname === s.base || pathname.startsWith(`${s.base}/`))) || [...(s.items || []), ...(s.groups || []).flatMap((g) => g.items)]
-  .some((i) => (i.end ? pathname === i.to : pathname === i.to || pathname.startsWith(`${i.to}/`)))
-
-// Sections fold open and shut (remembered); the one holding the current page opens by itself.
-// A filter (the search box above the menu) shows only matching items, with their sections open.
-function NavSections({ sections, collapsed, pathname, filter = '' }) {
-  const [open, setOpen] = useState(() => readOpen() || {})
+// One section open at a time: opening one folds the others; the section holding the current page opens by itself
+function useOpenSection(sections, pathname) {
+  const [open, setOpen] = useState(readOpen)
   useEffect(() => {
     const here = sections.find((s) => !s.root && inSection(s, pathname))
-    if (here && !open[here.title]) setOpen((o) => ({ ...o, [here.title]: true }))
-  }, [pathname, sections]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (here) setOpen(here.title)
+  }, [pathname, sections.length]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { try { localStorage.setItem(OPEN_KEY, JSON.stringify(open)) } catch { /* ignore */ } }, [open])
+  return [open, (title) => setOpen((o) => (o === title ? null : title))]
+}
+
+// The menu's sections. A filter (the search box above the menu) shows only matching items, with their sections open.
+function NavSections({ sections, collapsed, pathname, filter = '', open, toggle }) {
   const q = filter.trim().toLowerCase()
   const match = (label) => !q || label.toLowerCase().includes(q)
-  const shown = sections.map((s) => ({
-    ...s,
-    items: (s.items || []).filter((i) => match(i.label) || match(s.title)),
-    groups: (s.groups || []).map((g) => ({ ...g, items: g.items.filter((i) => match(i.label) || match(g.label) || match(s.title)) })).filter((g) => g.items.length),
-  })).filter((s) => s.items.length || s.groups.length)
+  const shown = sections.map((s) => ({ ...s, items: s.items.filter((i) => !i.hidden && (match(i.label) || match(s.title))) })).filter((s) => s.items.length)
   if (q && !shown.length) return <p className="px-3 py-4 text-xs text-[#8F8894]">Nothing in the menu matches. Press Enter to search orders and customers.</p>
 
   return shown.map((s) => {
     const key = s.title || s.items.map((i) => i.to).join()
-    if (s.root) return <div key={key} className="pt-2">{s.items.map((i) => <SideLink key={i.to} item={i} collapsed={collapsed} />)}</div>
-    const isOpen = collapsed || !!q || !!open[s.title]
-    const body = <>
-      {s.items.map((i) => <SideLink key={i.to} item={i} collapsed={collapsed} />)}
-      {s.groups.map((g) => <ResellerGroup key={g.id} group={g} collapsed={collapsed} defaultOpen={!!q || pathname.startsWith(g.base) || s.groups.length === 1} />)}
-    </>
+    if (s.root) return <div key={key} className="space-y-0.5 pt-2">{s.items.map((i) => <SideLink key={i.to} item={i} collapsed={collapsed} />)}</div>
+    const isOpen = collapsed || !!q || open === s.title
+    const count = waiting(s)
+    const body = s.items.map((i, n) => (
+      <div key={i.to}>
+        {/* Small headings inside a long section (Finance) */}
+        {!collapsed && i.group && i.group !== s.items[n - 1]?.group && (
+          <p className="px-3 pb-0.5 pt-2.5 text-[10.5px] font-medium text-[#F4EFF2]/40 first:pt-1">{i.group}</p>
+        )}
+        <SideLink item={i} collapsed={collapsed} />
+      </div>
+    ))
     return (
       <div key={key} className="space-y-0.5">
         {collapsed ? <div className="mx-3 my-3 h-px bg-white/10" /> : (
-          <button onClick={() => setOpen((o) => ({ ...o, [s.title]: !o[s.title] }))} aria-expanded={isOpen}
-            className="group flex w-full items-center gap-2 rounded-md px-3 pb-1 pt-4 text-left font-label text-[10px] font-semibold uppercase tracking-[0.22em] text-[#8F8894] transition hover:text-[#F4EFF2]">
+          <button onClick={() => toggle(s.title)} aria-expanded={isOpen}
+            className={`group flex w-full items-center gap-2 rounded-md px-3 pb-1 pt-4 text-left font-label text-[10px] font-semibold uppercase tracking-[0.22em] transition ${isOpen ? 'text-[#F4EFF2]' : 'text-[#8F8894] hover:text-[#F4EFF2]'}`}>
             <span className="flex-1">{s.title}</span>
+            {!isOpen && count > 0 && <span className="rounded-full bg-gold-400/90 px-1.5 py-px font-sans text-[10px] font-bold normal-case tracking-normal text-plum-950">{count}</span>}
             <ChevronDown size={13} className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} />
           </button>
         )}
@@ -139,6 +120,16 @@ function NavSections({ sections, collapsed, pathname, filter = '' }) {
       </div>
     )
   })
+}
+
+// The day's main action, above the menu
+function NewOrderButton({ collapsed }) {
+  return (
+    <Link to="/orders/new" title={collapsed ? 'New order' : undefined} aria-label="New order"
+      className={`btn-primary mt-3 w-full ${collapsed ? '!px-0' : ''}`}>
+      <PlusCircle size={16} />{!collapsed && 'New order'}
+    </Link>
+  )
 }
 
 // The search box above the menu: filters the menu; Enter opens the first match (or the full search)
@@ -191,6 +182,9 @@ export default function Layout() {
   }, [user, pathname]) // eslint-disable-line react-hooks/exhaustive-deps
   const sections = useMemo(() => buildNav({ can, user, resellers, messages }), [user, resellers, messages]) // eslint-disable-line react-hooks/exhaustive-deps
   const destinations = useMemo(() => flattenNav(sections), [sections])
+  const mainSections = sections.filter((s) => !s.footer), footSections = sections.filter((s) => s.footer)
+  const [openSection, toggleSection] = useOpenSection(sections, pathname)
+  const canCreate = user?.role !== 'reseller' && can('orders:write')
   const isReseller = user?.role === 'reseller'
   // Enter in the menu search: the first matching screen, or the full search when nothing in the menu matches
   const menuEnter = () => {
@@ -240,9 +234,21 @@ export default function Layout() {
         <div className={`relative flex h-16 flex-shrink-0 items-center border-b border-line bg-white dark:bg-surface ${collapsed ? 'justify-center px-2' : 'px-4'}`}>
           <Logo collapsed={collapsed} />
         </div>
-        <div className="relative px-3"><MenuSearch value={menuFilter} onChange={setMenuFilter} onEnter={menuEnter} onFull={() => setPaletteOpen(true)} collapsed={collapsed} /></div>
-        <nav className="relative flex-1 space-y-1 overflow-y-auto overflow-x-hidden px-3 pb-4">
-          <NavSections sections={sections} collapsed={collapsed} pathname={pathname} filter={menuFilter} />
+        <div className="relative px-3">
+          <MenuSearch value={menuFilter} onChange={setMenuFilter} onEnter={menuEnter} onFull={() => setPaletteOpen(true)} collapsed={collapsed} />
+          {canCreate && <NewOrderButton collapsed={collapsed} />}
+        </div>
+        <nav className="relative flex flex-1 flex-col overflow-y-auto overflow-x-hidden px-3 pb-3">
+          <div className="space-y-1">
+            <NavSections sections={mainSections} collapsed={collapsed} pathname={pathname} filter={menuFilter} open={openSection} toggle={toggleSection} />
+          </div>
+          {/* Settings and help at the foot of the menu */}
+          {footSections.length > 0 && (
+            <div className="mt-auto space-y-1 pt-4">
+              <div className="mx-3 h-px bg-white/10" />
+              <NavSections sections={footSections} collapsed={collapsed} pathname={pathname} filter={menuFilter} open={openSection} toggle={toggleSection} />
+            </div>
+          )}
         </nav>
         <div className="relative border-t border-white/10 px-3 py-3">
           <UserBlock compact={collapsed} />
@@ -328,7 +334,9 @@ export default function Layout() {
                 <button className="rounded-lg p-2 text-[#8F8894]" onClick={() => setMoreOpen(false)}><X size={18} /></button>
               </div>
               <MenuSearch value={menuFilter} onChange={setMenuFilter} onEnter={menuEnter} onFull={() => setPaletteOpen(true)} />
-              <NavSections sections={sections} pathname={pathname} filter={menuFilter} />
+              {canCreate && <NewOrderButton />}
+              <NavSections sections={mainSections} pathname={pathname} filter={menuFilter} open={openSection} toggle={toggleSection} />
+              {footSections.length > 0 && <div className="mt-4 border-t border-white/10"><NavSections sections={footSections} pathname={pathname} filter={menuFilter} open={openSection} toggle={toggleSection} /></div>}
               <div className="mt-4 border-t border-white/10 pt-3"><UserBlock /></div>
             </motion.div>
           </motion.div>

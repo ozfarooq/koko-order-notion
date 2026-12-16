@@ -19,122 +19,131 @@ export const REPORT_GROUPS = [
   { slug: 'inventory', name: 'Inventory', icon: Boxes, perms: ['inventory:read', 'finance:read'] },
 ]
 
+// Which menu section is open (remembered while working; cleared at sign-in and sign-out, so every session
+// starts with the menu folded)
+export const NAV_OPEN_KEY = 'koko-nav-open'
+export const resetNavOpen = () => { try { localStorage.removeItem(NAV_OPEN_KEY) } catch { /* private mode */ } }
+
 // One navigation model, used by the sidebar, the phone "More" sheet and the command palette.
-// Items are filtered by permission; reseller sections are built from the resellers in the database.
+// Ordered by how often each screen is used: the daily screens stand at the top with no heading, the sections
+// below fold open one at a time, and Settings and Help sit at the foot (footer: true). Items marked hidden are
+// found by the command palette but not listed in the menu (a reseller's own pages, reached by its tabs).
+// Items are filtered by permission; the reseller lines come from the resellers in the database.
 export function buildNav({ can, user, resellers = [], messages = 0 }) {
   const sections = []
   const isReseller = user?.role === 'reseller'
+  const keep = (items) => items.filter((i) => i.when !== false)
 
-  // Dashboard stands on its own at the top; the sections below fold open and shut
-  if (!isReseller && can('orders:read') && FEATURES.dashboard) {
-    sections.push({ title: '', root: true, items: [{ to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard }] })
+  // A reseller's own login: its store's pages, nothing else
+  if (isReseller) {
+    const r = resellers[0]
+    if (r) sections.push({ title: '', root: true, items: resellerPages(r, { can, isReseller }) })
+    return sections
   }
 
-  if (!isReseller && can('orders:read')) {
-    sections.push({
-      title: 'Retail',
-      items: [
-        { to: '/orders', label: 'Orders', icon: ClipboardList, end: true },
-        { to: '/kanban', label: 'Status Board', icon: Kanban },
-        { to: '/messages', label: 'Customer Messages', icon: MessageCircle, badge: messages },
-        { to: '/orders/new', label: 'New Order', icon: PlusCircle, when: can('orders:write') },
-        { to: '/customers', label: 'Customers', icon: Contact, when: FEATURES.customers && can('customers:read') },
-        { to: '/catalogue', label: 'Catalogue', icon: Shirt, when: FEATURES.catalogue && can('products:read') },
-      ].filter((i) => i.when !== false),
-    })
+  // Every day: the board of work, no heading to open
+  if (can('orders:read')) {
+    sections.push({ title: '', root: true, items: keep([
+      { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, when: FEATURES.dashboard },
+      { to: '/orders', label: 'Orders', icon: ClipboardList, end: true },
+      { to: '/kanban', label: 'Status Board', icon: Kanban },
+      { to: '/messages', label: 'Messages', icon: MessageCircle, badge: messages },
+      // The blue button above the menu; listed here for the command palette
+      { to: '/orders/new', label: 'New Order', icon: PlusCircle, hidden: true, when: can('orders:write') },
+    ]) })
   }
 
-  if (!isReseller && FEATURES.inventory && can('inventory:read')) {
-    sections.push({ title: 'Studio', items: [{ to: '/inventory', label: 'Inventory', icon: Boxes }] })
+  const products = keep([
+    { to: '/customers', label: 'Customers', icon: Contact, when: FEATURES.customers && can('customers:read') },
+    { to: '/catalogue', label: 'Catalogue', icon: Shirt, when: FEATURES.catalogue && can('products:read') },
+    { to: '/inventory', label: 'Inventory', icon: Boxes, when: FEATURES.inventory && can('inventory:read') },
+  ])
+  if (products.length) sections.push({ title: 'Customers & products', items: products })
+
+  // Getting parcels out and the cash back in
+  if (can('orders:read')) {
+    sections.push({ title: 'Delivery', base: '/courier', items: keep([
+      { to: '/courier', label: 'Overview', icon: LayoutDashboard, end: true, when: can('dashboard:money') },
+      { to: '/courier/bookings', label: 'Bookings', icon: Truck },
+      { to: '/courier/payments', label: 'Courier payments', icon: Wallet, when: can('dashboard:money') },
+    ]) })
   }
 
+  // One line per reseller (its pieces at the store as the count); its pages are tabs on the reseller's screens
   if (can('fc:read') && resellers.length) {
-    sections.push({
-      title: isReseller ? resellers[0]?.name || 'My Store' : 'Resellers',
-      groups: resellers.map((r) => ({
-        id: r.id,
-        label: r.name,
-        badge: r.atStore,
-        base: `/resellers/${r.id}`,
-        items: [
-          { to: `/resellers/${r.id}`, label: 'Dashboard', icon: LayoutDashboard, end: true },
-          { to: `/resellers/${r.id}/stock`, label: isReseller ? 'My Stock' : 'Stock', icon: Store },
-          { to: `/resellers/${r.id}/handovers`, label: 'Handovers', icon: Truck },
-          { to: `/resellers/${r.id}/statements`, label: 'Statements', icon: ReceiptText, when: can('fc:money') },
-          { to: `/resellers/${r.id}/reports/inventory`, label: 'Inventory report', icon: FileText },
-          { to: `/resellers/${r.id}/reports/product-sheet`, label: 'Product sheet', icon: Images },
-          { to: `/resellers/${r.id}/help`, label: isReseller ? 'Help' : 'Reseller help', icon: HelpCircle },
-          { to: `/resellers/${r.id}/settings`, label: 'Settings', icon: Settings, when: can('resellers:manage') },
-        ].filter((i) => i.when !== false),
-      })),
-    })
+    sections.push({ title: 'Resellers', base: '/resellers', items: keep([
+      ...resellers.map((r) => ({ to: `/resellers/${r.id}`, label: r.name, icon: Store, count: r.atStore })),
+      ...resellers.flatMap((r) => resellerPages(r, { can }).slice(1).map((i) => ({ ...i, label: `${r.name} · ${i.label}`, hidden: true }))),
+      { to: '/resellers/new', label: 'Add reseller', icon: Building2, when: can('resellers:manage') },
+    ]) })
+  }
+
+  // Finance, under small headings so sixteen screens stay easy to scan
+  if (FEATURES.finance && can('finance:read')) {
+    sections.push({ title: 'Finance', items: [
+      { to: '/finance', label: 'Overview', icon: LayoutDashboard, end: true, group: 'Every day' },
+      { to: '/finance/inbox', label: 'Inbox', icon: Inbox, group: 'Every day' },
+      { to: '/finance/sales', label: 'Sales & receipts', icon: Banknote, group: 'Every day' },
+      { to: '/finance/expenses', label: 'Expenses', icon: Receipt, group: 'Every day' },
+      { to: '/finance/claims', label: 'Studio claims', icon: ShoppingBasket, group: 'Every day' },
+      { to: '/finance/payroll', label: 'Payroll', icon: HandCoins, group: 'People' },
+      { to: '/finance/people', label: 'Staff & suppliers', icon: UserCog, group: 'People' },
+      { to: '/finance/bank', label: 'Bank reconciliation', icon: Landmark, group: 'Month-end' },
+      { to: '/finance/close', label: 'Month-end close', icon: CalendarCheck, group: 'Month-end' },
+      { to: '/finance/tax', label: 'Tax', icon: Scale, group: 'Month-end' },
+      { to: '/finance/notes', label: 'Notes pack', icon: FileText, group: 'Month-end' },
+      { to: '/finance/reports', label: 'Financial statements', icon: BarChart3, group: 'Books' },
+      { to: '/finance/ledgers', label: 'Ledgers', icon: Library, group: 'Books' },
+      { to: '/finance/journals', label: 'Journals', icon: BookOpen, group: 'Books' },
+      { to: '/finance/costing', label: 'Costing & pricing', icon: Calculator, group: 'Setup' },
+      { to: '/finance/settings', label: 'Finance settings', icon: Settings2, group: 'Setup' },
+    ] })
   }
 
   // Reports: a group shows when this login may open its reports (the same permissions as lib/reports.js)
-  if (!isReseller) {
-    const groups = REPORT_GROUPS.filter((g) => g.perms.some((p) => can(p)))
-    if (groups.length) sections.push({ title: 'Reports', base: '/reports', items: [
-      { to: '/reports', label: 'All reports', icon: BarChart3, end: true },
-      ...groups.map((g) => ({ to: `/reports/g/${g.slug}`, label: g.name, icon: g.icon })),
-    ] })
-  }
+  const groups = REPORT_GROUPS.filter((g) => g.perms.some((p) => can(p)))
+  if (groups.length) sections.push({ title: 'Reports', base: '/reports', items: [
+    { to: '/reports', label: 'All reports', icon: BarChart3, end: true },
+    ...groups.map((g) => ({ to: `/reports/g/${g.slug}`, label: g.name, icon: g.icon })),
+  ] })
 
-  if (FEATURES.finance && can('finance:read')) {
-    sections.push({ title: 'Finance', items: [
-      { to: '/finance', label: 'Overview', icon: LayoutDashboard, end: true },
-      { to: '/finance/inbox', label: 'Inbox', icon: Inbox },
-      { to: '/finance/sales', label: 'Sales & receipts', icon: Banknote },
-      { to: '/finance/bank', label: 'Bank reconciliation', icon: Landmark },
-      { to: '/finance/expenses', label: 'Expenses', icon: Receipt },
-      { to: '/finance/claims', label: 'Studio claims', icon: ShoppingBasket },
-      { to: '/finance/payroll', label: 'Payroll', icon: HandCoins },
-      { to: '/finance/people', label: 'Staff & suppliers', icon: UserCog },
-      { to: '/finance/costing', label: 'Costing & pricing', icon: Calculator },
-      { to: '/finance/close', label: 'Month-end close', icon: CalendarCheck },
-      { to: '/finance/tax', label: 'Tax', icon: Scale },
-      { to: '/finance/reports', label: 'Reports', icon: BarChart3 },
-      { to: '/finance/notes', label: 'Notes pack', icon: FileText },
-      { to: '/finance/ledgers', label: 'Ledgers', icon: Library },
-      { to: '/finance/journals', label: 'Journals', icon: BookOpen },
-      { to: '/finance/settings', label: 'Finance settings', icon: Settings2 },
-    ] })
-  }
-
-  // Courier: parcels and payouts for every courier, after Finance
-  if (!isReseller && can('orders:read')) {
-    sections.push({ title: 'Courier', base: '/courier', items: [
-      { to: '/courier', label: 'Overview', icon: LayoutDashboard, end: true, when: can('dashboard:money') },
-      { to: '/courier/bookings', label: 'Bookings', icon: Truck },
-      { to: '/courier/payments', label: 'Payments', icon: Wallet, when: can('dashboard:money') },
-    ].filter((i) => i.when !== false) })
-  }
-
+  // At the foot of the menu: setting the business up, and help
   if (can('users:manage')) {
-    sections.push({ title: 'Admin', items: [
+    sections.push({ title: 'Settings', footer: true, items: [
       { to: '/users', label: 'Users', icon: Users },
-      { to: '/couriers', label: 'Couriers', icon: Truck },
-      { to: '/resellers/new', label: 'Add reseller', icon: Building2, when: can('resellers:manage') },
-    ].filter((i) => i.when !== false) })
+      { to: '/couriers', label: 'Courier accounts', icon: Truck },
+    ] })
   }
-  // Product documents (docs/*.mdx, owners only) and Help come last
-  if (can('docs:read')) {
-    sections.push({ title: 'Product docs', items: [
+  // Help, then the product documents (docs/*.mdx, owners only)
+  const help = keep([
+    { to: '/help', label: 'Help', icon: HelpCircle, when: can('orders:read') },
+    ...(can('docs:read') ? [
       { to: '/docs/product-requirements', label: 'Product requirements', icon: Target },
       { to: '/docs/technical-requirements', label: 'Technical requirements', icon: Cpu },
       { to: '/docs/app-flow', label: 'App flow', icon: Workflow },
       { to: '/docs/design-brief', label: 'Design & brand', icon: Palette },
       { to: '/docs/database-schema', label: 'Database schema', icon: Database },
       { to: '/docs/implementation-plan', label: 'Implementation plan', icon: Map },
-    ] })
-  }
-
-  if (!isReseller && can('orders:read')) sections.push({ title: '', root: true, items: [{ to: '/help', label: 'Help', icon: HelpCircle }] })
+    ] : []),
+  ])
+  if (help.length) sections.push({ title: 'Help & guides', footer: true, items: help })
   return sections
+}
+
+// A reseller's pages, in the order of its tabs (src/components/ResellerTabs.jsx)
+export function resellerPages(r, { can, isReseller = false }) {
+  return [
+    { to: `/resellers/${r.id}`, label: isReseller ? r.name : 'Dashboard', icon: LayoutDashboard, end: true },
+    { to: `/resellers/${r.id}/stock`, label: isReseller ? 'My Stock' : 'Stock', icon: Store },
+    { to: `/resellers/${r.id}/handovers`, label: 'Handovers', icon: Truck },
+    { to: `/resellers/${r.id}/statements`, label: 'Statements', icon: ReceiptText, when: can('fc:money') },
+    { to: `/resellers/${r.id}/reports/inventory`, label: 'Inventory report', icon: FileText },
+    { to: `/resellers/${r.id}/reports/product-sheet`, label: 'Product sheet', icon: Images },
+    { to: `/resellers/${r.id}/help`, label: isReseller ? 'Help' : 'Reseller help', icon: HelpCircle },
+    { to: `/resellers/${r.id}/settings`, label: 'Settings', icon: Settings, when: can('resellers:manage') },
+  ].filter((i) => i.when !== false)
 }
 
 // Flat list of every destination (command palette)
 export const flattenNav = (sections) =>
-  sections.flatMap((s) => [
-    ...(s.items || []).map((i) => ({ ...i, section: s.title })),
-    ...(s.groups || []).flatMap((g) => g.items.map((i) => ({ ...i, label: `${g.label} · ${i.label}`, section: s.title }))),
-  ])
+  sections.flatMap((s) => (s.items || []).map((i) => ({ ...i, section: s.title })))

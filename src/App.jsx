@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom'
 import { Toaster } from 'sonner'
 import Layout from './components/Layout'
+import ResellerTabs from './components/ResellerTabs'
 import Login from './pages/Login'
 import { AuthProvider, useAuth, homeFor } from './auth/AuthContext'
 import { FEATURES } from './app/nav'
@@ -92,7 +93,8 @@ function ResellerScope({ children }) {
   const { pathname } = useLocation()
   if (user?.role === 'reseller' && String(user.resellerId) !== String(resellerId))
     return <Navigate to={pathname.replace(/^\/resellers\/[^/]+/, `/resellers/${user.resellerId}`)} replace />
-  return children
+  // Staff move between the reseller's pages with tabs (the menu has one line per reseller)
+  return <><ResellerTabs />{children}</>
 }
 
 function Home() {
@@ -193,7 +195,7 @@ export default function App() {
                 <Route path="/resellers/:resellerId/handovers" element={<Require permission="fc:read"><ResellerScope><Handovers /></ResellerScope></Require>} />
                 <Route path="/resellers/:resellerId/statements" element={<Require permission="fc:money"><ResellerScope><Statements /></ResellerScope></Require>} />
                 <Route path="/resellers/:resellerId/help" element={<Require permission="fc:read"><ResellerScope><ResellerHelp /></ResellerScope></Require>} />
-                <Route path="/resellers/:resellerId/settings" element={<Require permission="resellers:manage"><ResellerSettings /></Require>} />
+                <Route path="/resellers/:resellerId/settings" element={<Require permission="resellers:manage"><ResellerScope><ResellerSettings /></ResellerScope></Require>} />
                 <Route path="/resellers/new" element={<Require permission="resellers:manage"><ResellerSettings /></Require>} />
                 <Route path="/resellers/:resellerId/reports/product-sheet" element={<Require permission="fc:read"><ResellerScope><ProductSheet /></ResellerScope></Require>} />
 

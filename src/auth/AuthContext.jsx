@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, useCallback } from 'react'
 import { getMe, login as apiLogin, logout as apiLogout, setUnauthorizedHandler } from '../data/storage'
+import { resetNavOpen } from '../app/nav'
 
 const AuthContext = createContext(null)
 
@@ -25,12 +26,13 @@ export function AuthProvider({ children }) {
 
   const login = useCallback(async (username, password) => {
     const u = await apiLogin(username, password)
+    resetNavOpen()   // a new session starts with every menu section folded
     setUser(u)
     return u
   }, [])
 
   const logout = useCallback(async () => {
-    try { await apiLogout() } finally { setUser(null) }
+    try { await apiLogout() } finally { resetNavOpen(); setUser(null) }
   }, [])
 
   return (

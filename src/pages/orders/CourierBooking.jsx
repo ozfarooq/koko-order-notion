@@ -1,6 +1,6 @@
 // Booking parcels with a courier from the CRM (lib/shipments.js, each courier's connector in lib/couriers):
 // one order from its page, or the orders ticked on the Orders list. The couriers and their names come from
-// Admin › Couriers. The airway bill is saved at booking and printed from here.
+// Settings › Courier accounts. The airway bill is saved at booking and printed from here.
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { toast } from 'sonner'
 import { Truck, Printer, CheckCircle2, AlertTriangle, Loader2, RefreshCw, Copy, MessageCircle, ExternalLink } from 'lucide-react'
@@ -8,7 +8,7 @@ import { Modal, Field, money } from '../../ui/kit'
 import { getCouriers, shipmentPreview, courierCities, courierQuote, shipmentBook, shipmentLabel, shipmentLabels, shipmentDetails, orderShareLink, markMessageSent } from '../../data/storage'
 import { openFileData } from '../../utils/fileUpload'
 
-// The couriers set up in Admin › Couriers (switched on), the default first
+// The couriers set up in Settings › Courier accounts (switched on), the default first
 let couriersCache = null
 export const loadCouriers = async () => (couriersCache ??= await getCouriers().then((l) => l.filter((c) => c.enabled).sort((a, b) => b.isDefault - a.isDefault)).catch((err) => { couriersCache = null; throw err }))
 export const forgetCouriers = () => { couriersCache = null }
@@ -93,7 +93,7 @@ export function CourierBookModal({ orderId, open, onClose, onBooked }) {
   const current = couriers.find((c) => c.code === (code || p?.courier.code))
 
   const city = useMemo(() => cities.find((c) => c.id === d?.cityId), [cities, d?.cityId])
-  // The service the account books (Admin › Couriers), e.g. Rush for Trax
+  // The service the account books (Settings › Courier accounts), e.g. Rush for Trax
   const service = current?.settings?.service
   const noRush = !!(service && city && city.modes?.length && !city.modes.includes(service))
   const set = (k, v) => setD((x) => ({ ...x, [k]: v }))
@@ -138,7 +138,7 @@ export function CourierBookModal({ orderId, open, onClose, onBooked }) {
     <Modal open={open} onClose={onClose} size="lg" title="Book a Courier" subtitle={p ? `${p.order.orderNumber} · ${p.order.customer}` : 'Loading…'} footer={footer}>
       <div className="space-y-4 p-5 text-sm">
         {!done && couriers.length > 1 && (
-          <Field label="Courier" hint={current && !current.connector ? `${current.name} isn't connected yet: book on its own site and type the tracking number on the order` : 'Couriers are set up in Admin › Couriers'}>
+          <Field label="Courier" hint={current && !current.connector ? `${current.name} isn't connected yet: book on its own site and type the tracking number on the order` : 'Couriers are set up in Settings › Courier accounts'}>
             <select className="input" value={code || p?.courier.code || ''} onChange={(e) => setCode(e.target.value)}>
               {couriers.map((c) => <option key={c.code} value={c.code}>{c.name}{c.isDefault ? ' (default)' : ''}{c.connector ? '' : ' · not connected'}</option>)}
             </select>
@@ -169,7 +169,7 @@ export function CourierBookModal({ orderId, open, onClose, onBooked }) {
               <input className="input" list="courier-cities" value={cityText} onChange={(e) => pickCity(e.target.value)} placeholder="e.g. Lahore" />
               <datalist id="courier-cities">{cities.map((c) => <option key={c.id} value={c.name} />)}</datalist>
             </Field>
-            <Field label="Service" hint="Set in Admin › Couriers">
+            <Field label="Service" hint="Set in Settings › Courier accounts">
               <div className="input flex items-center bg-subtle text-ink">{service || 'Standard'}</div>
             </Field>
             <Field label="Collect on delivery (PKR)" hint={Number(d.amount) > 0 ? 'Cash on delivery' : 'Nothing to collect: booked as Prepaid'}>
@@ -287,7 +287,7 @@ export function CourierBulkModal({ orders, open, onClose, onDone }) {
           </div>
         ))}
         <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-xs text-muted">
-          <span>Booked with the default courier and its usual settings (Admin › Couriers): 1 kg, today's pickup, balance due as COD, tidied address. Open an order to change them or pick another courier.</span>
+          <span>Booked with the default courier and its usual settings (Settings › Courier accounts): 1 kg, today's pickup, balance due as COD, tidied address. Open an order to change them or pick another courier.</span>
           <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" className="accent-plum-600" checked={moveStatus} onChange={(e) => setMoveStatus(e.target.checked)} />Move Ready orders to Out for Delivery</label>
         </div>
       </div>
@@ -410,7 +410,7 @@ export function TrackingNumberModal({ open, order, onClose, onSave }) {
     <Modal open={open} onClose={onClose} title="Tracking Number" subtitle={order ? `${order.orderNumber} · ${order.customer}` : ''}
       footer={<><button className="btn-secondary" onClick={onClose}>Cancel</button><button className="btn-primary" onClick={save} disabled={busy || !chosen}>{busy ? 'Saving…' : value.trim() ? 'Save' : 'Remove'}</button></>}>
       <div className="space-y-4 p-5 text-sm">
-        <Field label="Courier" hint="Switched on in Admin › Couriers">
+        <Field label="Courier" hint="Switched on in Settings › Courier accounts">
           <select className="input" value={chosen} onChange={(e) => setCode(e.target.value)} disabled={!!order?.shipment && !!order?.trackingNumber}>
             {couriers.map((c) => <option key={c.code} value={c.code}>{c.name}{c.isDefault ? ' (default)' : ''}</option>)}
           </select>

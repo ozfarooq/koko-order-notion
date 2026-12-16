@@ -1,4 +1,4 @@
-// Admin › Couriers: the courier companies this business can use. Switch one on, make it the default and fill
+// Settings › Courier accounts: the courier companies this business can use. Switch one on, make it the default and fill
 // in the account's details. Couriers whose API the CRM speaks are "Connected": booking, airway bills,
 // tracking and payouts work from the CRM. The others can be switched on and used by typing their tracking
 // numbers on orders, until their connection is built. API keys are kept on the server, never here.

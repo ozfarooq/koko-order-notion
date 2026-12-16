@@ -204,7 +204,7 @@ export const addPaymentFile   = (id, paymentId, f) => api(`/resellers/${id}/paym
 export const getPaymentFile   = (id, paymentId, fileId) => api(`/resellers/${id}/payments/${paymentId}/files/${fileId}`)
 export const deletePaymentFile = (id, paymentId, fileId) => api(`/resellers/${id}/payments/${paymentId}/files/${fileId}`, { method: 'DELETE', body: '{}' })
 
-// ── Couriers and shipping (any courier; Admin › Couriers sets them up) ──
+// ── Couriers and shipping (any courier; Settings › Courier accounts sets them up) ──
 const post = (body) => ({ method: 'POST', body: JSON.stringify(body || {}) })
 export const getCouriers     = ()          => api('/couriers')
 export const updateCourier   = (code, d)   => api(`/couriers/${code}`, { method: 'PATCH', body: JSON.stringify(d) })
