@@ -14,9 +14,12 @@ if (new URL(liveUrl).pathname !== '/neondb') throw new Error('DATABASE_URL shoul
 if (new URL(devUrl).pathname !== '/koko_finance_dev') throw new Error('FINANCE_DEV_DATABASE_URL must point at koko_finance_dev')
 
 // Parents first. Only rows of these tables are copied; audit_log only for orders (paid dates come from it).
-const TABLES = ['collections', 'products', 'customers', 'orders', 'order_items', 'resellers', 'reseller_products', 'consignments',
-  'reseller_payments', 'reseller_payment_files', 'consignment_items', 'stock_pieces', 'stock_movements', 'customer_payments', 'audit_log']
+// The costing records (pricing policies, fabric lots, cost cards, price history) hang off collections and products.
+const TABLES = ['collections', 'products', 'fin_pricing_policies', 'fin_fabric_lots', 'fin_fabric_moves', 'fin_cost_cards', 'fin_cost_card_lines',
+  'fin_price_history', 'customers', 'orders', 'order_items', 'resellers', 'reseller_products', 'consignments',
+  'reseller_payments', 'reseller_payment_files', 'consignment_items', 'stock_pieces', 'stock_movements', 'customer_payments', 'shipments', 'audit_log']
 const USER_COLS = ['created_by', 'updated_by', 'user_id']
+const LIVE_ONLY = { fin_fabric_moves: ['expense_id'], shipments: ['label_file_id'], orders: ['trax_label_file_id'] }
 
 const live = neon(liveUrl)
 console.log('1/3 Clearing the finance journals on koko_finance_dev')
@@ -43,6 +46,8 @@ try {
     // JSON built by Postgres, so dates stay dates (no time-zone shift in JavaScript)
     const rows = (await live.query(`SELECT row_to_json(x) AS r FROM (SELECT ${use.join(', ')} FROM ${t}${t === 'audit_log' ? ` WHERE entity = 'order'` : ''}) x`)).map((x) => x.r)
     for (const r of rows) for (const u of USER_COLS) if (u in r) r[u] = null
+    // Links to records that stay in live (its expenses, its stored airway bills) come across empty
+    for (const r of rows) for (const k of LIVE_ONLY[t] || []) if (k in r) r[k] = null
     for (let i = 0; i < rows.length; i += 200) {
       const chunk = rows.slice(i, i + 200)
       await c.query(`INSERT INTO ${t} (${use.join(', ')}) SELECT ${use.join(', ')} FROM json_populate_recordset(null::${t}, $1)`, [JSON.stringify(chunk)])
