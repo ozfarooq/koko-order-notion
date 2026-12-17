@@ -7,7 +7,6 @@ import { getLookbook } from '../data/storage'
 import { LOOKBOOK } from '../data/lookbook'
 import { GalleryCanvas } from './login/GalleryCanvas'
 import { ease } from '../ui/motion'
-import { useNewLook, lookClass } from '../ui/look'
 
 const TAGLINE = 'From the first cut to the final fitting, every Koko piece passes through here.'
 
@@ -43,7 +42,6 @@ export default function Login() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [pieces, setPieces] = useState(LOOKBOOK)   // replaced by the newest collections once loaded
-  const [newLook, toggleLook] = useNewLook()
 
   useEffect(() => { getLookbook().then((r) => { if (r?.length >= 6) setPieces(r) }).catch(() => {}) }, [])
 
@@ -65,16 +63,14 @@ export default function Login() {
   if (user) return <Navigate to={homeFor(user)} replace />
 
   return (
-    <div className={`grid min-h-[100dvh] grid-cols-[minmax(0,1fr)] bg-surface lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] ${lookClass(newLook)}`}>
+    <div className="grid min-h-[100dvh] grid-cols-[minmax(0,1fr)] bg-surface lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
       {/* Sign-in side */}
-      <motion.div variants={seq} initial={newLook ? 'show' : 'hidden'} animate="show" className="relative isolate flex min-w-0 flex-col overflow-hidden px-6 py-8 sm:px-10 lg:px-16 lg:py-10">
+      <motion.div variants={seq} initial="hidden" animate="show" className="relative isolate flex min-w-0 flex-col overflow-hidden px-6 py-8 sm:px-10 lg:px-16 lg:py-10">
         {/* Two soft glows, wine and champagne, drifting slowly behind the form */}
-        {!newLook && (
-          <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-            <span className="login-glow login-glow-a" />
-            <span className="login-glow login-glow-b" />
-          </div>
-        )}
+        <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
+          <span className="login-glow login-glow-a" />
+          <span className="login-glow login-glow-b" />
+        </div>
         <motion.div variants={rise} className="flex items-center gap-3">
           <img src="/brand/emblem.png" alt="" className="h-12 w-auto dark:hidden" />
           <img src="/brand/emblem-white.png" alt="" className="hidden h-12 w-auto opacity-90 dark:block" />
@@ -87,12 +83,6 @@ export default function Login() {
 
         <div className="flex flex-1 items-center py-10">
           <form onSubmit={handleSubmit} className="w-full max-w-sm space-y-5">
-            {newLook ? (
-              <div>
-                <h1 className="text-[2.4rem] leading-[1.05] text-ink">Welcome back</h1>
-                <p className="mt-3 max-w-[34ch] text-[15px] leading-relaxed text-muted">{TAGLINE}</p>
-              </div>
-            ) : (
             <div>
               <p className="eyebrow flex items-center gap-2.5 text-accent">
                 <motion.span className="h-px bg-accent" initial={{ width: 0 }} animate={{ width: 22 }} transition={{ duration: 0.7, delay: 0.25, ease }} />
@@ -101,17 +91,16 @@ export default function Login() {
               <Reveal as="h1" text="Welcome Back" by="letter" delay={0.45} className="mt-2 text-[2.1rem] leading-tight text-ink" />
               <Reveal as="p" text={TAGLINE} by="word" delay={0.95} className="mt-2 text-sm text-muted" />
             </div>
-            )}
 
             <motion.div variants={rise}>
               <label className="label" htmlFor="username">Username</label>
-              <input id="username" className={`input h-12 ${newLook ? '' : 'rounded-xl'}`} type="text" autoFocus autoComplete="username" autoCapitalize="none"
+              <input id="username" className="input h-12 rounded-xl" type="text" autoFocus autoComplete="username" autoCapitalize="none"
                 value={username} onChange={(e) => setUsername(e.target.value)} />
             </motion.div>
             <motion.div variants={rise}>
               <label className="label" htmlFor="password">Password</label>
               <div className="relative">
-                <input id="password" className={`input h-12 pr-11 ${newLook ? '' : 'rounded-xl'}`} type={show ? 'text' : 'password'} autoComplete="current-password"
+                <input id="password" className="input h-12 rounded-xl pr-11" type={show ? 'text' : 'password'} autoComplete="current-password"
                   value={password} onChange={(e) => setPassword(e.target.value)} />
                 <button type="button" onClick={() => setShow((s) => !s)} className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-faint transition hover:text-ink" aria-label={show ? 'Hide password' : 'Show password'}>
                   {show ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -127,25 +116,22 @@ export default function Login() {
             )}
 
             <motion.div variants={rise}>
-              <button type="submit" disabled={loading || !username || !password} className={`btn-primary group h-12 w-full text-[15px] ${newLook ? '' : 'btn-shine rounded-xl'}`}>
+              <button type="submit" disabled={loading || !username || !password} className="btn-primary btn-shine group h-12 w-full rounded-xl text-[15px]">
                 {loading ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" /> : null}
                 {loading ? 'Signing in…' : 'Sign in'}
-                {!loading && !newLook && <ArrowRight size={16} className="transition-transform duration-300 group-hover:translate-x-1" />}
+                {!loading && <ArrowRight size={16} className="transition-transform duration-300 group-hover:translate-x-1" />}
               </button>
             </motion.div>
           </form>
         </div>
 
-        <motion.div variants={rise} className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-faint">Koko Atelier CRM © {new Date().getFullYear()}</p>
-          <button type="button" onClick={toggleLook} aria-pressed={newLook} className="d-look-switch">{newLook ? 'Back to the current look' : 'Try the new look'}</button>
-        </motion.div>
+        <motion.p variants={rise} className="text-xs text-faint">Koko Atelier CRM © {new Date().getFullYear()}</motion.p>
       </motion.div>
 
       {/* Lookbook canvas (desktop) */}
       <div className="hidden p-4 pl-0 lg:block">
         <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.9, ease }}
-          className={`relative h-full overflow-hidden bg-sidebar shadow-lift ${newLook ? 'rounded-[18px]' : 'rounded-[28px]'}`}>
+          className="relative h-full overflow-hidden rounded-[28px] bg-sidebar shadow-lift">
           <GalleryCanvas items={pieces} />
         </motion.div>
       </div>
