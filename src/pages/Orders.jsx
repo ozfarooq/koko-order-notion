@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { toast } from 'sonner'
 import { Globe, PlusCircle, ChevronDown, Package, TrendingUp, RefreshCw, FileDown, X, Sheet, Search, ClipboardList, Wallet, CalendarClock, Truck, Printer } from 'lucide-react'
@@ -114,6 +114,11 @@ export default function Orders() {
   const navigate = useNavigate()
   const { can } = useAuth()
   const [importingWeb, setImportingWeb] = useState(false)
+  // Opened from the bell ("website orders not imported"): /orders?import=1 opens the website import
+  const [params, setParams] = useSearchParams()
+  useEffect(() => {
+    if (params.get('import') && can('orders:write')) { setImportingWeb(true); setParams({}, { replace: true }) }
+  }, [params]) // eslint-disable-line react-hooks/exhaustive-deps
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)

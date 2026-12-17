@@ -9,6 +9,7 @@ import { getResellers, RESELLERS_CHANGED, getMessagesCount } from '../data/stora
 import { buildNav, flattenNav, NAV_OPEN_KEY } from '../app/nav'
 import CommandPalette from '../app/CommandPalette'
 import ChangePasswordModal from './ChangePasswordModal'
+import NotificationBell from './NotificationBell'
 import { useTheme } from '../ui/theme'
 import { ease } from '../ui/motion'
 import { titleCase } from '../ui/text'
@@ -283,6 +284,7 @@ export default function Layout() {
           <div className="ml-auto hidden items-center gap-3 md:flex">
             {isReseller && <span className="text-sm text-muted">{user?.resellerName}</span>}
           </div>
+          {!isReseller && (can('orders:read') || can('finance:read')) && <NotificationBell />}
           <button onClick={toggle} className="btn-icon" title={theme === 'dark' ? 'Light mode' : 'Dark mode'} aria-label="Toggle theme">
             <AnimatePresence mode="wait" initial={false}>
               <motion.span key={theme} initial={{ rotate: -90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: 90, opacity: 0 }} transition={{ duration: 0.2 }}>

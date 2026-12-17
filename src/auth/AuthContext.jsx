@@ -32,7 +32,11 @@ export function AuthProvider({ children }) {
   }, [])
 
   const logout = useCallback(async () => {
-    try { await apiLogout() } finally { resetNavOpen(); setUser(null) }
+    try { await apiLogout() } finally {
+      resetNavOpen()
+      try { sessionStorage.removeItem('koko-bell-checked') } catch { /* private mode */ }   // the next sign-in asks the couriers again
+      setUser(null)
+    }
   }, [])
 
   return (
