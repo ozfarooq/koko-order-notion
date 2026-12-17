@@ -1,0 +1,158 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Furrow (by request), Koko wine as the signal · redesign: restyle
+ * nav: kept (the sidebar is outside the preview) · signature: kept (the dashboard's figures and the lookbook) · states: loading, empty, error, full
+ * axes: light/grotesk-sans/warm · posture: committed · contrast: pass · scope: .look-furrow only (Login, Dashboard preview) · v2.0.0 */
+/* Hallmark · pre-emit critique: P2 H- E2 S2 R2 V2 · weakest: E, the eyebrows go only where the screen has words to carry them (the date moves into the subtitle) */
+/* Hallmark · answered 67: the screens keep today's uppercase classes for the current look; under .look-furrow they render sentence case, untracked (rules below) */
+
+/* The new look, tried on two screens: switched on per person (src/ui/look.js), off by default. Everything below sits
+   under .look-furrow, so no other screen changes. Furrow's material (manila paper, ink rules, Red Hat type, moulded
+   keys) with Koko's own wine in the place of Furrow's tangerine: a fill with white on it, never type. */
+
+:root {
+  --furrow-wine: #7B2D45;
+  --furrow-wine-deep: #5B2034;
+  --furrow-wine-ring: rgb(123 45 69 / 0.16);
+  --furrow-champagne: #C9A96E;
+  --furrow-ink: rgb(20 17 15);
+  --furrow-ink-08: rgb(20 17 15 / 0.07);
+  --furrow-ink-24: rgb(20 17 15 / 0.24);
+  --furrow-ink-12: rgb(20 17 15 / 0.12);
+  --furrow-rule: rgb(219 215 206);
+  --furrow-sheet: rgb(254 253 250);
+  --furrow-white: rgb(255 255 255);
+  --furrow-lit: rgb(255 255 255 / 0.22);
+  --furrow-shade: rgb(0 0 0 / 0.18);
+}
+
+.look-furrow {
+  /* The CRM's neutral tokens, redrawn in Furrow (RGB triplets for Tailwind's opacity modifiers) */
+  --canvas: 245 241 234;        /* manila paper */
+  --surface: 255 253 250;       /* the white sheet */
+  --subtle: 240 235 226;
+  --subtle2: 233 228 217;
+  --surface-accent: 240 235 226;
+  --line: 219 215 206;          /* rule */
+  --line-strong: 199 193 182;
+  --ink: 20 17 15;              /* near-black ink */
+  --ink-soft: 44 40 37;
+  --muted: 88 81 76;
+  --faint: 122 115 109;
+  --accent: 123 45 69;          /* Koko wine */
+
+  --f-wine: var(--furrow-wine);
+  --f-wine-deep: var(--furrow-wine-deep);
+  --f-champagne: var(--furrow-champagne);
+  --f-ink: var(--furrow-ink);
+  --f-rule: var(--furrow-rule);
+  --f-sheet: var(--furrow-sheet);
+  --f-focus: var(--furrow-wine);
+  --f-display: "Red Hat Display", "Red Hat Text", ui-sans-serif, sans-serif;
+  --f-body: "Red Hat Text", ui-sans-serif, system-ui, sans-serif;
+  --f-mono: "Red Hat Mono", ui-monospace, monospace;
+  --f-radius-card: 10px;
+  --f-radius-key: 6px;
+  --f-shadow-card: 0 1px 2px var(--furrow-ink-08), 0 14px 28px -18px var(--furrow-ink-24);
+  --f-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  background: rgb(var(--canvas));
+  color: rgb(var(--ink));
+  font-family: var(--f-body);
+  font-feature-settings: normal;
+  overflow-x: clip;
+}
+
+/* ── Type: Red Hat Display for heads, Red Hat Text for everything else; sentence case, never tracked ── */
+.look-furrow h1, .look-furrow h2, .look-furrow h3, .look-furrow .font-display {
+  font-family: var(--f-display);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  overflow-wrap: break-word;
+  min-width: 0;
+  text-wrap: balance;
+}
+.look-furrow h1 { line-height: 1.05; }
+.look-furrow .font-display { font-variant-numeric: tabular-nums; }
+.look-furrow .font-label, .look-furrow .font-sans { font-family: var(--f-body); }
+/* Labels, captions and table heads: the body face a step smaller, sentence case, untracked (Floor 9) */
+.look-furrow .uppercase { text-transform: none; }
+.look-furrow [class*="tracking-"] { letter-spacing: normal; }
+.look-furrow .label {
+  margin-bottom: 0.375rem;
+  font-family: var(--f-body); font-size: 0.8125rem; font-weight: 500;
+  text-transform: none; letter-spacing: normal; color: rgb(var(--muted));
+}
+/* Figures that get copied somewhere (order numbers, dates in lists) set in the mono, tabular */
+.look-furrow .f-num { font-family: var(--f-mono); font-variant-numeric: tabular-nums; font-size: 0.92em; }
+
+/* ── Surfaces: the white sheet lifts; everything else is ruled ── */
+.look-furrow .card {
+  border-radius: var(--f-radius-card);
+  border: 1px solid var(--f-rule);
+  background: rgb(var(--surface));
+  box-shadow: var(--f-shadow-card);
+}
+/* A panel's head sits over a 1px ink rule, as a ruled list does */
+.look-furrow .f-panel-head { border-bottom: 1px solid var(--f-ink); padding-bottom: 0.625rem; margin-bottom: 0.875rem; }
+.look-furrow .divide-line > * + * { border-color: var(--f-rule); }
+.look-furrow .gold-rule { display: none; }   /* the hairline gradient under stat cards: Furrow lets the card stand on its own */
+
+/* ── Controls: moulded keys at 6px, wine with white on it for the one primary ── */
+.look-furrow .btn-primary, .look-furrow .btn-secondary, .look-furrow .btn-ghost {
+  border-radius: var(--f-radius-key);
+  font-family: var(--f-body);
+  font-weight: 500;
+  transition-property: background-color, border-color, color, box-shadow, transform;
+  transition-duration: 150ms;
+  transition-timing-function: var(--f-ease);
+}
+.look-furrow .btn-primary {
+  background: var(--f-wine);
+  color: var(--furrow-white);
+  border: 1px solid var(--f-wine-deep);
+  box-shadow: inset 0 1px 0 var(--furrow-lit), inset 0 -1px 0 var(--furrow-shade), 0 1px 1px var(--furrow-ink-12);
+}
+.look-furrow .btn-primary:hover { background: var(--f-wine-deep); }
+.look-furrow .btn-secondary {
+  background: var(--f-sheet);
+  color: rgb(var(--ink));
+  border: 1px solid var(--f-rule);
+  box-shadow: inset 0 1px 0 var(--furrow-white), 0 1px 1px var(--f-rule);
+}
+.look-furrow .btn-secondary:hover { background: rgb(var(--subtle)); }
+.look-furrow .btn-primary:active, .look-furrow .btn-secondary:active { transform: translateY(1px); box-shadow: none; }
+.look-furrow .btn-primary:disabled, .look-furrow .btn-secondary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+.look-furrow .btn-shine::after { display: none; }
+
+.look-furrow .input {
+  border-radius: var(--f-radius-key);
+  border: 1px solid rgb(var(--muted) / 0.55);
+  background: rgb(var(--surface));
+  box-shadow: none;
+  font-family: var(--f-body);
+}
+.look-furrow .input:focus { border-color: var(--f-wine); box-shadow: 0 0 0 3px var(--furrow-wine-ring); }
+
+/* Focus appears at once, in wine, on everything that can take it (Floor 6) */
+.look-furrow :focus-visible { outline: 2px solid var(--f-focus); outline-offset: 2px; transition: none; }
+
+/* The range picker: a segmented filter on the sheet, the chosen one filled wine */
+.look-furrow .f-seg { border-radius: var(--f-radius-key); background: rgb(var(--surface)); border-color: var(--f-rule); }
+.look-furrow .f-seg > button { border-radius: 4px; font-weight: 500; }
+
+/* Motion is state, never decoration; with reduced motion nothing moves (Floor 7) */
+@media (prefers-reduced-motion: reduce) {
+  .look-furrow *, .look-furrow *::before, .look-furrow *::after {
+    animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important;
+  }
+}
+
+/* The switch itself, shown on both screens */
+.f-look-switch {
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  border-radius: 6px; border: 1px solid rgb(var(--line)); background: rgb(var(--surface));
+  padding: 0.375rem 0.75rem; font-size: 0.8125rem; font-weight: 500; color: rgb(var(--ink-soft));
+  white-space: nowrap;
+  transition-property: background-color, border-color; transition-duration: 150ms;
+}
+.f-look-switch:hover { background: rgb(var(--subtle)); }
+.f-look-switch[aria-pressed="true"] { border-color: var(--furrow-wine); }
