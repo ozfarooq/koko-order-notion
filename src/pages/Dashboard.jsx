@@ -9,6 +9,7 @@ import { listParent, listItem } from '../ui/motion'
 import StatusBadge from '../components/StatusBadge'
 import { monthShort as monthYear, monthLabel, PayBadge } from './resellers/months'
 import { titleCase } from '../ui/text'
+import { useNewLook, lookClass } from '../ui/look'
 
 const STATUS_HEX = {
   New: '#C9A96E', 'In Tailoring': '#E39B2B', Ready: '#7B2D45', 'Payment Pending': '#B45309',
@@ -20,7 +21,7 @@ const monthShort = (k) => new Date(`${k}-01`).toLocaleDateString('en-PK', { mont
 function Panel({ title, sub, children, className = '', action }) {
   return (
     <motion.section variants={listItem} className={`card p-4 sm:p-5 ${className}`}>
-      <div className="mb-4 flex items-start justify-between gap-3">
+      <div className="d-panel-head mb-4 flex items-start justify-between gap-3">
         <div><h2 className="font-display text-[17px] font-semibold text-ink">{titleCase(title)}</h2>{sub && <p className="text-xs text-muted">{sub}</p>}</div>
         {action}
       </div>
@@ -68,9 +69,9 @@ const change = (now, before) => (before ? Math.round(((now - before) / before) *
 function RangePicker({ preset, custom, onPreset, onCustom }) {
   return (
     <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-      <div className="no-scrollbar flex min-w-0 max-w-full gap-1 overflow-x-auto rounded-xl border border-line bg-surface p-1">
+      <div className="d-tabs no-scrollbar flex min-w-0 max-w-full gap-1 overflow-x-auto rounded-xl border border-line bg-surface p-1">
         {PRESETS.map((p) => (
-          <button key={p.key} onClick={() => onPreset(p.key)}
+          <button key={p.key} onClick={() => onPreset(p.key)} aria-pressed={preset === p.key}
             className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition ${preset === p.key ? 'bg-plum-700 text-white shadow-sm' : 'text-muted hover:bg-subtle hover:text-ink'}`}>
             {p.label}
           </button>
@@ -121,6 +122,8 @@ function ChartTip({ active, payload, showMoney, byDay }) {
 }
 
 export default function Dashboard() {
+  const [newLook, toggleLook] = useNewLook()
+  const lineColour = newLook ? '#D98AA2' : '#7B2D45'   // Koko wine, as it reads on Dusk's slate
   const saved = readPref()
   const [preset, setPreset] = useState(saved?.preset || '30')
   const [custom, setCustom] = useState(saved?.custom || { from: shift(pkToday(), -29), to: pkToday() })
@@ -150,10 +153,15 @@ export default function Dashboard() {
   const since = all ? `Since the first order, ${dayLabel(d.range.from, { day: 'numeric', month: 'short', year: 'numeric' })}` : undefined
 
   return (
+    <div className={newLook ? `${lookClass(newLook)} min-h-full` : ''}>
     <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
-      <PageHeader eyebrow={d ? fmtDate(d.today, { weekday: 'long', day: 'numeric', month: 'long' }) : 'Overview'} title="Dashboard" icon={LayoutDashboard}
-        subtitle="How Koko Atelier is doing at a glance"
-        actions={<button className="btn-secondary" onClick={load} disabled={loading}><RefreshCw size={14} className={loading ? 'animate-spin' : ''} />Refresh</button>} />
+      {/* The new look: the date joins the subtitle (no eyebrow, no icon tile) */}
+      <PageHeader eyebrow={newLook ? undefined : d ? fmtDate(d.today, { weekday: 'long', day: 'numeric', month: 'long' }) : 'Overview'} title="Dashboard" icon={newLook ? undefined : LayoutDashboard}
+        subtitle={newLook && d ? `${fmtDate(d.today, { weekday: 'long', day: 'numeric', month: 'long' })}. How Koko Atelier is doing at a glance.` : 'How Koko Atelier is doing at a glance'}
+        actions={<>
+          <button type="button" onClick={toggleLook} aria-pressed={newLook} className="d-look-switch">{newLook ? 'Back to the current look' : 'Try the new look'}</button>
+          <button className="btn-secondary" onClick={load} disabled={loading}><RefreshCw size={14} className={loading ? 'animate-spin' : ''} />Refresh</button>
+        </>} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <RangePicker preset={preset} custom={custom} onPreset={setPreset} onCustom={setCustom} />
         {d && <p className="text-xs text-muted">{all ? `All time: ${span}` : span}{!all && <span className="text-faint"> · compared with {prevSpan}</span>}</p>}
@@ -188,14 +196,14 @@ export default function Dashboard() {
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={d.series} margin={{ top: 4, right: 4, left: -12, bottom: 0 }}>
                     <defs>
-                      <linearGradient id="rev" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#7B2D45" stopOpacity={0.35} /><stop offset="100%" stopColor="#7B2D45" stopOpacity={0} /></linearGradient>
+                      <linearGradient id="rev" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={lineColour} stopOpacity={0.35} /><stop offset="100%" stopColor={lineColour} stopOpacity={0} /></linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" stroke="currentColor" className="text-line" vertical={false} />
                     <XAxis dataKey="at" tickFormatter={tick} minTickGap={24} tick={{ fontSize: 11, fill: 'currentColor' }} className="text-faint" axisLine={false} tickLine={false} />
                     <YAxis tickFormatter={compact} tick={{ fontSize: 11, fill: 'currentColor' }} className="text-faint" axisLine={false} tickLine={false} allowDecimals={false} />
                     <Tooltip content={<ChartTip showMoney={d.showMoney} byDay={byDay} />} />
                     {!all && <Area type="monotone" dataKey={d.showMoney ? 'prevSales' : 'prevOrders'} stroke="#B8A487" strokeWidth={1.75} strokeDasharray="5 4" fill="none" isAnimationActive={false} />}
-                    <Area type="monotone" dataKey={d.showMoney ? 'sales' : 'orders'} stroke="#7B2D45" strokeWidth={2.5} fill="url(#rev)" isAnimationActive={false} />
+                    <Area type="monotone" dataKey={d.showMoney ? 'sales' : 'orders'} stroke={lineColour} strokeWidth={2.5} fill="url(#rev)" isAnimationActive={false} />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
@@ -321,6 +329,7 @@ export default function Dashboard() {
           )}
         </motion.div>
       )}
+    </div>
     </div>
   )
 }

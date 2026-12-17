@@ -1,0 +1,159 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Dusk (by request), Koko rose-wine and champagne as the signals · redesign: restyle
+ * nav: kept (the sidebar is outside the preview) · signature: kept (the lookbook on sign-in, the dashboard's figures) · states: loading, empty, error, full
+ * dusk: lookbook/rose-champagne/glass · axes: dark/grotesk-sans/cool · posture: committed · contrast: pass · scope: .look-dusk only (Login, Dashboard preview) · v2.0.0 */
+/* Hallmark · pre-emit critique: P2 H- E2 S1 R2 V2 · weakest: S, the dashboard keeps its stat tiles (a layout change, beyond a restyle); the tiles turn to smoked glass rows of figures */
+/* Hallmark · answered 67: the screens keep today's uppercase classes for the current look; under .look-dusk they render sentence case, untracked (rules below) */
+
+/* The new look, tried on two screens: switched on per person (src/ui/look.js), off by default. Everything sits under
+   .look-dusk, which travels with .dark so the screens' own dark variants (chips, badges) apply; no other screen changes.
+   Dusk's material (slate, smoked glass with a lit edge, Wix Madefor, pills) with Koko's own colours as its two signals:
+   rose-wine is done, on, chosen and focused; champagne is open, waiting and owed. Neither is ever a large fill. */
+
+:root {
+  --dusk-rose: #D98AA2;          /* Koko wine, as it reads on slate (the CRM's own dark-mode accent) */
+  --dusk-rose-hi: #E6A5B9;
+  --dusk-rose-ink: rgb(41 18 26);
+  --dusk-rose-ring: rgb(217 138 162 / 0.28);
+  --dusk-champagne: #DDC79C;     /* Koko champagne, lifted for slate */
+  --dusk-light-04: rgb(255 255 255 / 0.04);
+  --dusk-light-06: rgb(255 255 255 / 0.06);
+  --dusk-light-07: rgb(255 255 255 / 0.07);
+  --dusk-light-10: rgb(255 255 255 / 0.10);
+  --dusk-light-35: rgb(255 255 255 / 0.35);
+  --dusk-shade-70: rgb(2 3 9 / 0.7);
+}
+
+.look-dusk {
+  /* The CRM's neutral tokens, redrawn in Dusk's slate (RGB triplets for Tailwind's opacity modifiers) */
+  --canvas: 14 16 23;            /* slate */
+  --surface: 21 24 32;           /* smoked glass, on slate */
+  --subtle: 30 33 42;
+  --subtle2: 42 46 54;
+  --surface-accent: 30 33 42;
+  --line: 42 46 54;
+  --line-strong: 57 61 70;
+  --ink: 244 241 237;
+  --ink-soft: 202 206 212;
+  --muted: 153 159 169;
+  --faint: 111 117 126;
+  --accent: 217 138 162;         /* rose-wine */
+
+  --d-display: "Wix Madefor Display", ui-sans-serif, system-ui, sans-serif;
+  --d-body: "Wix Madefor Text", ui-sans-serif, system-ui, sans-serif;
+  --d-radius-card: 18px;
+  --d-radius-inner: 10px;
+  --d-glass-hi: inset 0 1px 0 var(--dusk-light-10), inset 0 0 0 1px var(--dusk-light-06);
+  --d-shadow-card: 0 40px 80px -32px var(--dusk-shade-70);
+  --d-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  background: rgb(var(--canvas));
+  color: rgb(var(--ink));
+  font-family: var(--d-body);
+  font-feature-settings: normal;
+  color-scheme: dark;
+  overflow-x: clip;
+}
+
+/* ── Type: Wix Madefor Display at a quiet weight for heads, Wix Madefor Text for the rest; sentence case ── */
+.look-dusk h1, .look-dusk h2, .look-dusk h3, .look-dusk .font-display {
+  font-family: var(--d-display);
+  font-weight: 500;
+  letter-spacing: -0.022em;
+  overflow-wrap: break-word;
+  min-width: 0;
+  text-wrap: balance;
+}
+.look-dusk .font-display { font-variant-numeric: tabular-nums; }
+.look-dusk .font-label, .look-dusk .font-sans { font-family: var(--d-body); }
+.look-dusk .font-semibold { font-weight: 500; }
+/* Labels, column heads and status: Text 500 a step smaller, sentence case, muted; never tracked capitals (Floor 9) */
+.look-dusk .uppercase { text-transform: none; }
+.look-dusk [class*="tracking-"] { letter-spacing: normal; }
+.look-dusk .label {
+  margin-bottom: 0.375rem;
+  font-family: var(--d-body); font-size: 0.8125rem; font-weight: 500;
+  text-transform: none; letter-spacing: normal; color: rgb(var(--muted));
+}
+
+/* ── Surfaces: smoked glass with its lit top edge; rows split on light at 7% ── */
+.look-dusk .card {
+  border: 0;
+  border-radius: var(--d-radius-card);
+  background: rgb(var(--surface));
+  box-shadow: var(--d-glass-hi), var(--d-shadow-card);
+}
+.look-dusk .divide-line > * + * { border-color: var(--dusk-light-07); }
+.look-dusk .gold-rule { display: none; }
+.look-dusk .d-panel-head { border-bottom: 1px solid var(--dusk-light-07); padding-bottom: 0.75rem; margin-bottom: 1rem; }
+
+/* ── Controls: one rose pill with a lit top edge; the rest are ghost pills on light at 4% ── */
+.look-dusk .btn-primary, .look-dusk .btn-secondary, .look-dusk .btn-ghost {
+  border-radius: 999px;
+  font-family: var(--d-body);
+  transition-property: background-color, box-shadow, color, transform;
+  transition-duration: 160ms;
+  transition-timing-function: var(--d-ease);
+}
+.look-dusk .btn-primary {
+  background: var(--dusk-rose);
+  color: var(--dusk-rose-ink);
+  font-weight: 600;
+  border: 0;
+  box-shadow: inset 0 1px 0 var(--dusk-light-35);
+}
+.look-dusk .btn-primary:hover { background: var(--dusk-rose-hi); box-shadow: inset 0 1px 0 var(--dusk-light-35), 0 0 0 4px var(--dusk-rose-ring); }
+.look-dusk .btn-secondary {
+  background: var(--dusk-light-04);
+  color: rgb(var(--ink));
+  font-weight: 500;
+  border: 0;
+  box-shadow: var(--d-glass-hi);
+}
+.look-dusk .btn-secondary:hover { background: var(--dusk-light-07); }
+.look-dusk .btn-primary:active, .look-dusk .btn-secondary:active { transform: translateY(1px); }
+.look-dusk .btn-primary:disabled, .look-dusk .btn-secondary:disabled { opacity: 0.45; cursor: not-allowed; transform: none; box-shadow: none; }
+.look-dusk .btn-shine::after { display: none; }
+
+/* Fields: smoked glass pills on slate */
+.look-dusk .input {
+  border-radius: 999px;
+  border: 0;
+  background: var(--dusk-light-04);
+  box-shadow: var(--d-glass-hi);
+  color: rgb(var(--ink));
+  padding-inline: 1.125rem;
+  font-family: var(--d-body);
+}
+.look-dusk .input:focus { box-shadow: var(--d-glass-hi), 0 0 0 3px var(--dusk-rose-ring); }
+.look-dusk input[type="date"].input { border-radius: var(--d-radius-inner); }
+
+/* Focus appears at once, in rose (Floor 6) */
+.look-dusk :focus-visible { outline: 2px solid var(--dusk-rose); outline-offset: 2px; transition: none; }
+
+/* The range picker: tabs as a quiet row with a dot on the chosen one, never boxed segments */
+.look-dusk .d-tabs { border: 0; background: transparent; box-shadow: none; padding: 0; gap: 0.25rem; }
+.look-dusk .d-tabs > button { background: transparent; box-shadow: none; color: rgb(var(--muted)); font-weight: 500; border-radius: 999px; display: inline-flex; align-items: center; gap: 0.4rem; }
+.look-dusk .d-tabs > button:hover { color: rgb(var(--ink)); background: var(--dusk-light-04); }
+.look-dusk .d-tabs > button[aria-pressed="true"] { color: rgb(var(--ink)); background: var(--dusk-light-06); }
+.look-dusk .d-tabs > button[aria-pressed="true"]::before { content: ""; width: 6px; height: 6px; border-radius: 999px; background: var(--dusk-rose); }
+
+/* Champagne for what is open or owed (the outstanding balance, overdue counts): Dusk never shows a red debit */
+.look-dusk .dark\:text-rose-400, .look-dusk .dark\:text-orange-400, .look-dusk .text-orange-600 { color: var(--dusk-champagne); }
+
+/* Motion is state, never decoration; with reduced motion nothing moves (Floor 7) */
+@media (prefers-reduced-motion: reduce) {
+  .look-dusk *, .look-dusk *::before, .look-dusk *::after {
+    animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important;
+  }
+}
+
+/* The switch itself, on both screens */
+.d-look-switch {
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  border-radius: 999px; border: 1px solid rgb(var(--line)); background: rgb(var(--surface));
+  padding: 0.375rem 0.875rem; font-size: 0.8125rem; font-weight: 500; color: rgb(var(--ink-soft));
+  white-space: nowrap;
+  transition-property: background-color, border-color; transition-duration: 150ms;
+}
+.d-look-switch:hover { background: rgb(var(--subtle)); }
+.d-look-switch[aria-pressed="true"] { border-color: var(--dusk-rose); }
