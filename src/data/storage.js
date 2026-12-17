@@ -12,7 +12,6 @@ export const FC_STATUS_OPTIONS = [
   { value: 'FC - Returned', label: 'Returned', color: 'bg-stone-100 text-stone-600 ring-1 ring-inset ring-stone-200/70 dark:bg-stone-800/40 dark:text-stone-300 dark:ring-white/10',    dot: 'bg-stone-400' },
 ]
 
-export const FC_STATUSES = FC_STATUS_OPTIONS.map((s) => s.value)
 
 export const STATUS_OPTIONS = [
   { value: 'New',              label: 'New',              color: 'bg-gold-100 text-gold-700 ring-1 ring-inset ring-gold-300/60 dark:bg-gold-700/25 dark:text-gold-200 dark:ring-white/10',    dot: 'bg-gold-500' },
@@ -121,7 +120,6 @@ export const updateCustomer  = (id, upd) => api(`/customers/${id}`, { method: 'P
 export const mergeCustomer   = (id, intoId) => api(`/customers/${id}/merge`, { method: 'POST', body: JSON.stringify({ intoId }) })
 
 export const getCollections   = () => api('/collections')
-export const addCollection    = (name) => api('/collections', { method: 'POST', body: JSON.stringify({ name }) })
 export const getProduct       = (id) => api(`/products/${id}`)
 export const updateProduct    = (id, upd) => api(`/products/${id}`, { method: 'PATCH', body: JSON.stringify(upd) }).then((p) => { productsPromise = null; return p })
 export const importCatalogue  = (products) => api('/catalogue/import', { method: 'POST', body: JSON.stringify({ products }) }).then((r) => { productsPromise = null; return r })
@@ -214,7 +212,6 @@ export const courierQuote    = (code, d)   => api(`/couriers/${code}/quote`, pos
 export const shipmentPreview = (id, code)  => api(`/orders/${id}/shipment${code ? `?courier=${code}` : ''}`)
 export const shipmentBook    = (id, d)     => api(`/orders/${id}/shipment/book`, post(d))
 export const shipmentCancel  = (id)        => api(`/orders/${id}/shipment/cancel`, post())
-export const shipmentRefresh = (id)        => api(`/orders/${id}/shipment/refresh`, post())
 export const shipmentDetails = (id)        => api(`/orders/${id}/shipment/details`)
 export const shipmentLabel   = (id)        => api(`/orders/${id}/shipment/airway-bill`)
 export const shipmentLabels  = (ids)       => api('/shipments/airway-bills', post({ ids }))

@@ -1,7 +1,8 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { RefreshCw, Printer, ArrowUp, ArrowDown } from 'lucide-react'
-import { getConsignments, pieceMoney } from '../../data/storage'
+import { pieceMoney } from '../../data/storage'
+import { useResellerItems } from './useResellerItems'
 
 // Net payable per piece, as on the reseller's statement (discounts, commission, alteration/laundry)
 const netOf = (o) => pieceMoney(o).netPayable
@@ -55,26 +56,8 @@ function buildReport(orders, sortDir = 'asc') {
 
 export default function FCInventoryReport() {
   const { resellerId } = useParams()
-  const [reseller, setReseller] = useState(null)
-  const [orders,  setOrders]  = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error,   setError]   = useState(null)
   const [sortDir, setSortDir] = useState('asc')
-  const [pct,     setPct]     = useState(0)
-
-  const load = useCallback(async () => {
-    setLoading(true); setError(null)
-    try {
-      const data = await getConsignments(resellerId)
-      const r = data.resellers.find((x) => String(x.id) === String(resellerId)) || data.resellers[0]
-      setOrders(data.items)
-      setReseller(r || null)
-      setPct(r?.commissionPct ?? 0)
-    } catch (err) { setError(err.message) }
-    finally { setLoading(false) }
-  }, [resellerId])
-
-  useEffect(() => { load() }, [load])
+  const { reseller, orders, loading, error, pct, setPct, load } = useResellerItems(resellerId)
 
   const report = buildReport(orders, sortDir)
 

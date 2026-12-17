@@ -1,7 +1,8 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { RefreshCw, Printer } from 'lucide-react'
-import { getConsignments, pieceMoney } from '../../data/storage'
+import { pieceMoney } from '../../data/storage'
+import { useResellerItems } from './useResellerItems'
 import { sizeCode } from '../../utils/resellerCodes'
 
 // Each piece carries the commission rate locked in at its handover
@@ -99,25 +100,7 @@ function buildSold(orders) {
 
 export default function FCPhotoReport() {
   const { resellerId } = useParams()
-  const [reseller, setReseller] = useState(null)
-  const [orders,  setOrders]  = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error,   setError]   = useState(null)
-  const [pct,     setPct]     = useState(0)
-
-  const load = useCallback(async () => {
-    setLoading(true); setError(null)
-    try {
-      const data = await getConsignments(resellerId)
-      const r = data.resellers.find((x) => String(x.id) === String(resellerId)) || data.resellers[0]
-      setOrders(data.items)
-      setReseller(r || null)
-      setPct(r?.commissionPct ?? 0)
-    } catch (err) { setError(err.message) }
-    finally { setLoading(false) }
-  }, [resellerId])
-
-  useEffect(() => { load() }, [load])
+  const { reseller, orders, loading, error, pct, setPct, load } = useResellerItems(resellerId)
 
   const inventory = buildInventory(orders)
   const sold      = buildSold(orders)
