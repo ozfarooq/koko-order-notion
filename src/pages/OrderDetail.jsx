@@ -52,7 +52,7 @@ function Card({ icon: Icon, title, children, action, className = '' }) {
   )
 }
 
-const DISCOUNT_LABEL = { friends_family: 'Friends & family', website_sale: 'Website sale', other: 'Discount' }
+const DISCOUNT_LABEL = { friends_family: 'Friends & Family', website_sale: 'Website Sale', other: 'Discount' }
 
 export default function OrderDetail() {
   const navigate = useNavigate()

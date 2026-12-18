@@ -29,7 +29,7 @@ const EMPTY = {
   discountType: '', discountMode: 'rs', discountValue: '', discountNote: '',
 }
 
-export const DISCOUNT_TYPES = [['friends_family', 'Friends & family'], ['website_sale', 'Website sale'], ['other', 'Other']]
+export const DISCOUNT_TYPES = [['friends_family', 'Friends & Family'], ['website_sale', 'Website Sale'], ['other', 'Other']]
 
 function Section({ icon: Icon, title, hint, children, action }) {
   return (
@@ -434,27 +434,27 @@ export default function OrderForm() {
             <div className="flex items-center gap-2"><CreditCard size={16} className="text-gold-500" /><h2 className="section-title">Payment</h2></div>
             <Field label="Discount" error={errors.discount}>
               <select className="input" value={form.discountType} onChange={(e) => setForm((f) => ({ ...f, discountType: e.target.value, ...(e.target.value ? {} : { discountValue: '', discountNote: '' }) }))}>
-                <option value="">No discount</option>
+                <option value="">No Discount</option>
                 {DISCOUNT_TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </select>
             </Field>
             {form.discountType && (
               <div className="space-y-3">
                 <div className="flex gap-2">
-                  <div className="grid grid-cols-2 gap-1 rounded-lg border border-line p-0.5">
+                  <div className="flex flex-shrink-0 gap-1 rounded-lg border border-line p-0.5">
                     {[['rs', 'PKR'], ['pct', '%']].map(([m, l]) => (
                       <button key={m} type="button" onClick={() => setForm((f) => ({ ...f, discountMode: m, discountValue: '' }))}
-                        className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${form.discountMode === m ? 'bg-brand-primary text-white' : 'text-muted hover:text-ink'}`}>{l}</button>
+                        className={`min-w-[2.75rem] rounded-md px-2.5 py-1.5 text-xs font-semibold transition ${form.discountMode === m ? 'bg-brand-primary text-white' : 'text-muted hover:text-ink'}`}>{l}</button>
                     ))}
                   </div>
                   <input type="number" min="0" max={form.discountMode === 'pct' ? 100 : undefined} className="input" value={form.discountValue}
                     onChange={set('discountValue')} placeholder={form.discountMode === 'pct' ? 'e.g. 10' : 'e.g. 1450'} aria-label="Discount amount" />
                 </div>
-                <input className="input" value={form.discountNote} onChange={set('discountNote')} placeholder="Note, e.g. Eid sale, friend of Usman" aria-label="Discount note" />
+                <input className="input" value={form.discountNote} onChange={set('discountNote')} placeholder="Reason or any detail about the discount (optional)" aria-label="Discount note" />
               </div>
             )}
             <div className="space-y-1.5 rounded-xl border border-line p-3 text-sm">
-              <div className="flex justify-between text-muted"><span>Actual price</span><span className="tabular-nums">{money(listTotal)}</span></div>
+              <div className="flex justify-between text-muted"><span>Actual Price</span><span className="tabular-nums">{money(listTotal)}</span></div>
               {discount > 0 && <div className="flex justify-between text-muted"><span>Discount{form.discountMode === 'pct' && Number(form.discountValue) > 0 ? ` (${Number(form.discountValue)}%)` : ''}</span><span className="tabular-nums">−{money(discount)}</span></div>}
               <Field label="Order total" error={errors.amount}>
                 <div className="relative">
