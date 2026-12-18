@@ -52,6 +52,7 @@ function Card({ c, currency, prevLabel }) {
 
 function Cell({ col, row, currency }) {
   const v = row[col.key]
+  if (col.link && row[col.link]) return <Link to={row[col.link]} className="font-medium text-accent hover:underline print:text-ink print:no-underline">{v}</Link>
   if (col.format === 'status') return v ? <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${STATUS_TONE[v] || 'bg-subtle2 text-ink-soft'}`}>{v}</span> : '—'
   if (col.image) {
     return (
@@ -92,7 +93,7 @@ export default function ReportView() {
     if (!meta) return null
     const q = {}
     if (has('dates')) { if (preset === 'all') q.all = '1'; else { q.from = from; q.to = to } }
-    for (const k of ['channel', 'city', 'collection', 'size', 'method', 'reseller', 'supplier', 'customer', 'status', 'days']) if (has(k) && params.get(k)) q[k] = params.get(k)
+    for (const k of ['channel', 'city', 'collection', 'size', 'method', 'reseller', 'supplier', 'customer', 'status', 'days', 'discount']) if (has(k) && params.get(k)) q[k] = params.get(k)
     if (has('stockStatus') && params.get('stockStatus')) q.status = params.get('stockStatus')
     return q
   }, [meta, params.toString(), from, to, preset]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -209,6 +210,7 @@ export default function ReportView() {
             {has('collection') && select('collection', 'Collection', opts.collections, (x) => String(x.id), (x) => x.name)}
             {has('size') && select('size', 'Size', opts.sizes)}
             {has('method') && select('method', 'Paid by', opts.methods, (x) => x.id, (x) => x.name)}
+            {has('discount') && select('discount', 'Discount', opts.discounts, (x) => x.id, (x) => x.name)}
             {has('reseller') && select('reseller', 'Reseller', opts.resellers, (x) => String(x.id), (x) => x.name)}
             {has('supplier') && select('supplier', 'Supplier', opts.suppliers, (x) => String(x.id), (x) => x.name)}
             {has('status') && select('status', 'Stage', opts.statuses)}
