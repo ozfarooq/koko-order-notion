@@ -261,7 +261,7 @@ export default function OrderForm() {
             </AnimatePresence>
           </Section>
 
-          <Section icon={Shirt} title="Items" hint="Prices come from Shopify; adjust per line if needed"
+          <Section icon={Shirt} title="Items" hint="Prices come from the price list (Catalogue › Price list); adjust per line if needed"
             action={<button type="button" className="btn-secondary px-3 py-1.5 text-xs" onClick={() => setPicking(true)}><Plus size={14} />Add product</button>}>
             {form.items.length === 0 ? (
               <button type="button" onClick={() => setPicking(true)}
