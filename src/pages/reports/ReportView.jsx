@@ -93,7 +93,7 @@ export default function ReportView() {
     if (!meta) return null
     const q = {}
     if (has('dates')) { if (preset === 'all') q.all = '1'; else { q.from = from; q.to = to } }
-    for (const k of ['channel', 'city', 'collection', 'size', 'method', 'reseller', 'supplier', 'customer', 'status', 'days', 'discount']) if (has(k) && params.get(k)) q[k] = params.get(k)
+    for (const k of ['channel', 'city', 'collection', 'size', 'method', 'reseller', 'supplier', 'customer', 'status', 'days', 'discount', 'orderStatus', 'within']) if (has(k) && params.get(k)) q[k] = params.get(k)
     if (has('stockStatus') && params.get('stockStatus')) q.status = params.get('stockStatus')
     return q
   }, [meta, params.toString(), from, to, preset]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -211,6 +211,8 @@ export default function ReportView() {
             {has('size') && select('size', 'Size', opts.sizes)}
             {has('method') && select('method', 'Paid by', opts.methods, (x) => x.id, (x) => x.name)}
             {has('discount') && select('discount', 'Discount', opts.discounts, (x) => x.id, (x) => x.name)}
+            {has('orderStatus') && select('orderStatus', 'Status', opts.orderStatuses)}
+            {has('within') && select('within', 'Due within', ['7', '14', '30'], (x) => x, (x) => `${x} days`, '14 days')}
             {has('reseller') && select('reseller', 'Reseller', opts.resellers, (x) => String(x.id), (x) => x.name)}
             {has('supplier') && select('supplier', 'Supplier', opts.suppliers, (x) => String(x.id), (x) => x.name)}
             {has('status') && select('status', 'Stage', opts.statuses)}
