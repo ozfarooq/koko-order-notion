@@ -84,11 +84,17 @@ the next sync.
 
 ### Order form
 
+- The Items section's hint reads: *"Prices come from the price list (Catalogue › Price list); adjust per line if
+  needed."*
 - Adding an outfit fills the line at its **actual price** (not the website price).
 - A line charged below its actual price says so: "Actual price 13,500, charged 12,015 (11% off)".
-- **Discount** in the Payment box: *No discount / Friends & family / Website sale / Other*, then an amount in
-  **PKR or %** (a toggle), and a note ("Eid sale", "friend of Usman").
-- The summary shows **Actual price → Discount (10%) → Order total**. Typing the order total directly works out
+- **Discount** in the Payment box, a dropdown: **No Discount / Friends & Family / Website Sale / Other**
+  (each word capitalised). Choosing a kind opens:
+  - a **PKR / %** toggle beside the amount box. Give the toggle a fixed width (`flex-shrink-0`, each button at
+    least 2.75rem) so "PKR" is never squeezed by the amount box;
+  - the amount (any value; a % between 0 and 100);
+  - a note, with the hint *"Reason or any detail about the discount (optional)"*.
+- The summary shows **Actual Price → Discount (10%) → Order total**. Typing the order total directly works out
   the discount in rupees.
 - Saving with a discount but no kind is refused ("Say what kind of discount this is"); a % above 100 is refused.
 - "Sell this piece" from Inventory (a damaged piece or sample) sets the line's actual price to the asking price,
@@ -98,7 +104,8 @@ the next sync.
 ### Order page
 
 - Each line shows the price charged, with the actual price struck through when it was lower.
-- Under the items: *Actual price*, the discount with its kind, % and note, then *Order total*.
+- Under the items: *Actual price*, the discount with its kind (**Friends & Family**, **Website Sale**, or
+  **Discount** for other), its % and note, then *Order total*.
 
 ### Website import (Shopify)
 
@@ -177,6 +184,36 @@ entry changed.
 - A damaged piece at its asking price: no discount, 4500 as before.
 - Cancelling a discounted paid order reverses the whole entry.
 - An unknown discount type, or more than 100%, is refused.
+
+## Going live: the order matters
+
+The new code reads columns that only the migration adds, so on any database:
+
+1. **Run the migration first** (`node scripts/migrate.js`). It only adds columns and copies each outfit's actual
+   price from the website (the compare-at price during a sale).
+2. **Dry-run the backfill** (`node scripts/backfill-discounts.js`) and read the list it prints, then apply it
+   (`--apply`).
+3. **Then deploy the code.** Deploying before the migration breaks every order page (the order query selects
+   `discount_type`, `discount_pct`, `discount_note` and `list_price_pkr`).
+
+On Koko this ran on 18 December 2026: migration 034, four orders marked, then commits f17d924, 6153aa5 and 9904c12.
+
+## Files changed in Koko
+
+| File | What changed |
+| --- | --- |
+| `db/migrations/034_pricing_discounts.sql` | the columns above |
+| `lib/db.js` | order query returns `listTotal`, `discount`, `discountType`, `discountPct`, `discountNote`, each line's `listPrice` and `productPrice`; create and update take the discount fields (validated); lines save `list_price_pkr`; product list returns `listPricePkr` |
+| `lib/catalog.js` | `priceList()`, `savePrices()`; product detail and update take `listPricePkr`; Shopify import and sync set the actual price for new outfits and never overwrite one already set |
+| `lib/router.js` | `GET /catalogue/prices` (`products:read`), `POST /catalogue/prices` (`catalog:write`, audited) |
+| `lib/shopify.js` | order query adds `discountCodes` and `originalUnitPriceSet`; each line takes its actual price; the order is marked a website sale |
+| `lib/finance/posting.js` | `revenueLines` posts the sale at actual price and the discount to 4800 |
+| `lib/finance/sales.js` | `discountPaisa()` (damaged / sample pieces left out) and the discount label, passed to `revenueLines` |
+| `src/pages/catalogue/PriceList.jsx` | the Price list screen (new) |
+| `src/pages/OrderForm.jsx` | actual price per line, the Discount box, the summary, the Items hint |
+| `src/pages/OrderDetail.jsx` | struck-through actual prices, the discount under the items |
+| `src/data/storage.js`, `src/App.jsx`, `src/app/nav.js` | the price list's API calls, route and menu item (Customers & products › Price list) |
+| `scripts/backfill-discounts.js` | the one-off for past orders |
 
 ## Applying it in ATELIQ
 
