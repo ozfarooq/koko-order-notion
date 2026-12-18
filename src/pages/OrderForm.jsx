@@ -3,7 +3,7 @@ import CountrySelect, { DEFAULT_COUNTRY } from '../ui/CountrySelect'
 import { useNavigate, useParams, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { toast } from 'sonner'
-import { ArrowLeft, Save, Plus, Trash2, Shirt, User, Ruler, CreditCard, Truck, StickyNote, RotateCcw, Minus, Gift, Warehouse } from 'lucide-react'
+import { ArrowLeft, Save, Plus, Trash2, Shirt, User, Ruler, CreditCard, Truck, StickyNote, Minus, Gift, Warehouse } from 'lucide-react'
 import { addOrder, updateOrder, getOrderById, getNextNumbers, getCustomer, getPiecesForOrder, getProducts, STATUS_OPTIONS, CHANNELS } from '../data/storage'
 import { MEASUREMENT_FIELDS, SIZE_OPTIONS } from '../data/measurements'
 import CustomerPicker from './orders/CustomerPicker'
@@ -25,7 +25,11 @@ const EMPTY = {
   items: [], status: 'New', orderDate: today(), deliveryDate: '', channel: '', shopifyOrderNumber: '',
   amount: '', amountManual: false, advancePaid: '', paymentNotes: '', specialInstructions: '', orderType: 'Sale', prHandle: '',
   measurements: {},
+  // A discount on the order: its kind, given in rupees or as a % of the items, and a note
+  discountType: '', discountMode: 'rs', discountValue: '', discountNote: '',
 }
+
+export const DISCOUNT_TYPES = [['friends_family', 'Friends & family'], ['website_sale', 'Website sale'], ['other', 'Other']]
 
 function Section({ icon: Icon, title, hint, children, action }) {
   return (
@@ -72,8 +76,9 @@ export default function OrderForm() {
         ...f,
         items: [...f.items, {
           key: lineKey(), productId: p.productId, product: p.product, imageUrl: p.imageUrl, collection: p.collection,
-          size: p.size, quantity: 1, listPrice: prod?.pricePkr ?? null,
-          unitPrice: p.askingPricePkr ?? prod?.pricePkr ?? '',
+          size: p.size, quantity: 1, productPrice: prod?.listPricePkr ?? prod?.pricePkr ?? null,
+          listPrice: p.askingPricePkr ?? prod?.listPricePkr ?? prod?.pricePkr ?? null,
+          unitPrice: p.askingPricePkr ?? prod?.listPricePkr ?? prod?.pricePkr ?? '',
           note: p.damaged ? `Sold as is (damaged)${p.damageNote ? `: ${p.damageNote}` : ''}` : '',
           useStock: true, pinId: p.id,
         }],
@@ -93,6 +98,7 @@ export default function OrderForm() {
       const items = o.items.map((i) => ({
         key: lineKey(), productId: i.productId, product: i.product, imageUrl: i.imageUrl, collection: i.collection,
         size: i.size || '', quantity: i.quantity, unitPrice: i.unitPrice ?? '', note: i.note || '', listPrice: i.listPrice != null ? Number(i.listPrice) : null,
+        productPrice: i.productPrice != null ? Number(i.productPrice) : null,
         useStock: (o.stockPieces || []).some((s) => s.productId === i.productId && s.size === i.size && s.status === 'At Studio'),
       }))
       const subtotal = items.reduce((s, i) => s + (Number(i.unitPrice) || 0) * i.quantity, 0)
@@ -106,7 +112,12 @@ export default function OrderForm() {
         deliveryAddress: o.address, deliveryCity: o.city, deliveryCountry: o.country,
         items, status: o.status, orderDate: o.orderDate || today(), deliveryDate: o.deliveryDate || '',
         channel: o.channel || '', shopifyOrderNumber: o.shopifyOrderNumber || '',
-        amount: o.amount ?? '', amountManual: o.orderType !== 'PR' && Number(o.amount) !== subtotal, advancePaid: o.advancePaid ?? '',
+        amount: o.amount ?? '', amountManual: false, advancePaid: o.advancePaid ?? '',
+        // What came off the items' price on top of any line prices: a % when it was given as one, else rupees
+        discountType: o.discountType || (o.orderType !== 'PR' && Number(o.amount) < subtotal ? 'other' : ''),
+        discountMode: o.discountPct ? 'pct' : 'rs',
+        discountValue: o.discountPct ? String(o.discountPct) : o.orderType !== 'PR' && Number(o.amount) < subtotal ? String(Math.round((subtotal - Number(o.amount)) * 100) / 100) : '',
+        discountNote: o.discountNote || '',
         orderType: o.orderType || 'Sale', prHandle: o.prHandle || '',
         paymentNotes: o.paymentNotes, specialInstructions: o.specialInstructions, measurements: o.measurements || {},
       })
@@ -119,7 +130,8 @@ export default function OrderForm() {
   const removeLine = (key) => setForm((f) => ({ ...f, items: f.items.filter((l) => l.key !== key) }))
   const addProduct = (p) => {
     setPicking(false)
-    setForm((f) => ({ ...f, items: [...f.items, { key: lineKey(), productId: p.id, product: p.name, imageUrl: p.imageUrl, collection: p.collection, size: 'Medium', quantity: 1, unitPrice: p.pricePkr ?? '', listPrice: p.pricePkr ?? null }] }))
+    setForm((f) => ({ ...f, items: [...f.items, { key: lineKey(), productId: p.id, product: p.name, imageUrl: p.imageUrl, collection: p.collection, size: 'Medium', quantity: 1,
+      unitPrice: p.listPricePkr ?? p.pricePkr ?? '', listPrice: p.listPricePkr ?? p.pricePkr ?? null, productPrice: p.listPricePkr ?? p.pricePkr ?? null }] }))
     setErrors((e) => ({ ...e, items: undefined }))
   }
   const addCustomLine = () => setForm((f) => ({ ...f, items: [...f.items, { key: lineKey(), productId: null, product: '', size: 'Custom', quantity: 1, unitPrice: '' }] }))
@@ -148,8 +160,16 @@ export default function OrderForm() {
   const stockPieceIds = Object.values(stock).flatMap((x) => x.taken.map((p) => p.id))
 
   const subtotal = useMemo(() => form.items.reduce((s, l) => s + (Number(l.unitPrice) || 0) * (Number(l.quantity) || 0), 0), [form.items])
+  // Actual prices (Catalogue › Price list); a line charged below its actual price is a discount already (a website sale)
+  const listTotal = useMemo(() => form.items.reduce((s, l) => s + Math.max(Number(l.listPrice ?? l.unitPrice) || 0, Number(l.unitPrice) || 0) * (Number(l.quantity) || 0), 0), [form.items])
   const isPR = form.orderType === 'PR'
-  const amount = isPR ? 0 : form.amountManual ? Number(form.amount) || 0 : subtotal
+  const extra = isPR ? 0 : Math.min(subtotal, Math.max(0, form.discountMode === 'pct'
+    ? Math.round(subtotal * (Number(form.discountValue) || 0)) / 100 : Number(form.discountValue) || 0))
+  const amount = isPR ? 0 : Math.round((subtotal - extra) * 100) / 100
+  const discount = isPR ? 0 : Math.max(0, Math.round((listTotal - amount) * 100) / 100)
+  // Typing the order total instead: the difference becomes the discount, in rupees
+  const setTotal = (v) => setForm((f) => ({ ...f, discountMode: 'rs', discountValue: v === '' ? '' : String(Math.max(0, Math.round((subtotal - Number(v)) * 100) / 100)),
+    discountType: f.discountType || (Number(v) < subtotal ? 'other' : '') }))
   const balance = isPR ? 0 : amount - (Number(form.advancePaid) || 0)
 
   const validate = () => {
@@ -157,6 +177,8 @@ export default function OrderForm() {
     if (!form.customer.trim()) e.customer = 'Choose or add a customer'
     if (!form.items.some((l) => l.productId || l.product.trim())) e.items = 'Add at least one product'
     if (!amount && !isPR) e.amount = 'Enter the order amount'
+    if (!isPR && discount > 0 && !form.discountType) e.discount = 'Say what kind of discount this is'
+    if (!isPR && form.discountMode === 'pct' && Number(form.discountValue) > 100) e.discount = 'A discount can be 100% at most'
     if (!form.channel && !isEdit) e.channel = 'Choose where the order came from'
     setErrors(e)
     if (Object.keys(e).length) toast.error(Object.values(e)[0])
@@ -176,12 +198,16 @@ export default function OrderForm() {
       items: form.items.filter((l) => l.productId || l.product.trim()).map((l) => ({
         productId: l.productId, product: l.product, size: l.size, quantity: Number(l.quantity) || 1,
         unitPrice: l.unitPrice === '' ? null : Number(l.unitPrice), note: l.note,
+        listPrice: l.listPrice == null || l.listPrice === '' ? null : Math.max(Number(l.listPrice), Number(l.unitPrice) || 0),
       })),
       status: form.status, orderDate: form.orderDate, deliveryDate: form.deliveryDate,
       ...(form.channel ? { channel: form.channel, shopifyOrderNumber: form.channel === 'Shopify' ? form.shopifyOrderNumber : '' } : {}),
       orderType: form.orderType, prHandle: isPR ? form.prHandle : '',
       stockPieceIds,
       amount, advancePaid: isPR ? 0 : Number(form.advancePaid) || 0,
+      discountType: isPR || discount <= 0 ? '' : form.discountType,
+      discountPct: !isPR && discount > 0 && form.discountMode === 'pct' && Number(form.discountValue) > 0 ? Number(form.discountValue) : '',
+      discountNote: isPR || discount <= 0 ? '' : form.discountNote,
       paymentNotes: form.paymentNotes, specialInstructions: form.specialInstructions, measurements: form.measurements,
     }
     try {
@@ -273,10 +299,13 @@ export default function OrderForm() {
                         </div>
                         <button type="button" className="btn-icon hover:text-rose-600" onClick={() => removeLine(l.key)} aria-label="Remove"><Trash2 size={15} /></button>
                       </div>
-                      {isPR && l.productId && !Number(l.unitPrice) && l.listPrice > 0 && (
-                        <button type="button" onClick={() => setLine(l.key, { unitPrice: l.listPrice })}
+                      {!isPR && l.listPrice > 0 && Number(l.unitPrice) < l.listPrice && (
+                        <p className="w-full text-xs text-muted">Actual price {money(l.listPrice)}, charged {money(Number(l.unitPrice) || 0)} ({Math.round((1 - (Number(l.unitPrice) || 0) / l.listPrice) * 100)}% off)</p>
+                      )}
+                      {isPR && l.productId && !Number(l.unitPrice) && (l.productPrice || l.listPrice) > 0 && (
+                        <button type="button" onClick={() => setLine(l.key, { unitPrice: l.productPrice || l.listPrice, listPrice: l.productPrice || l.listPrice })}
                           className="flex w-full items-center gap-2 rounded-lg bg-pink-50 px-3 py-2 text-left text-xs text-pink-800 transition hover:bg-pink-100 dark:bg-pink-950/40 dark:text-pink-200">
-                          <Gift size={14} className="flex-shrink-0" />The price is 0, so this gift's value won't be recorded. <b className="underline">Use website price ({money(l.listPrice)})</b>
+                          <Gift size={14} className="flex-shrink-0" />The price is 0, so this gift's value won't be recorded. <b className="underline">Use the actual price ({money(l.productPrice || l.listPrice)})</b>
                         </button>
                       )}
                       {l.productId && l.note !== undefined && l.note !== '' && (
@@ -403,18 +432,37 @@ export default function OrderForm() {
           ) : (
           <section className="card space-y-4 p-5">
             <div className="flex items-center gap-2"><CreditCard size={16} className="text-gold-500" /><h2 className="section-title">Payment</h2></div>
-            <Field label="Order total" error={errors.amount}>
-              <div className="relative">
-                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-faint">PKR</span>
-                <input type="number" min="0" className="input pl-11 text-base font-semibold" value={form.amountManual ? form.amount : subtotal || ''}
-                  onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value, amountManual: true }))} />
-              </div>
-              {form.amountManual && subtotal > 0 && Number(form.amount) !== subtotal && (
-                <button type="button" className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-accent" onClick={() => setForm((f) => ({ ...f, amountManual: false }))}>
-                  <RotateCcw size={11} /> Use items total ({money(subtotal)})
-                </button>
-              )}
+            <Field label="Discount" error={errors.discount}>
+              <select className="input" value={form.discountType} onChange={(e) => setForm((f) => ({ ...f, discountType: e.target.value, ...(e.target.value ? {} : { discountValue: '', discountNote: '' }) }))}>
+                <option value="">No discount</option>
+                {DISCOUNT_TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>
             </Field>
+            {form.discountType && (
+              <div className="space-y-3">
+                <div className="flex gap-2">
+                  <div className="grid grid-cols-2 gap-1 rounded-lg border border-line p-0.5">
+                    {[['rs', 'PKR'], ['pct', '%']].map(([m, l]) => (
+                      <button key={m} type="button" onClick={() => setForm((f) => ({ ...f, discountMode: m, discountValue: '' }))}
+                        className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${form.discountMode === m ? 'bg-brand-primary text-white' : 'text-muted hover:text-ink'}`}>{l}</button>
+                    ))}
+                  </div>
+                  <input type="number" min="0" max={form.discountMode === 'pct' ? 100 : undefined} className="input" value={form.discountValue}
+                    onChange={set('discountValue')} placeholder={form.discountMode === 'pct' ? 'e.g. 10' : 'e.g. 1450'} aria-label="Discount amount" />
+                </div>
+                <input className="input" value={form.discountNote} onChange={set('discountNote')} placeholder="Note, e.g. Eid sale, friend of Usman" aria-label="Discount note" />
+              </div>
+            )}
+            <div className="space-y-1.5 rounded-xl border border-line p-3 text-sm">
+              <div className="flex justify-between text-muted"><span>Actual price</span><span className="tabular-nums">{money(listTotal)}</span></div>
+              {discount > 0 && <div className="flex justify-between text-muted"><span>Discount{form.discountMode === 'pct' && Number(form.discountValue) > 0 ? ` (${Number(form.discountValue)}%)` : ''}</span><span className="tabular-nums">−{money(discount)}</span></div>}
+              <Field label="Order total" error={errors.amount}>
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-faint">PKR</span>
+                  <input type="number" min="0" className="input pl-11 text-base font-semibold" value={amount || ''} onChange={(e) => setTotal(e.target.value)} />
+                </div>
+              </Field>
+            </div>
             <Field label="Advance paid">
               <div className="relative">
                 <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-faint">PKR</span>

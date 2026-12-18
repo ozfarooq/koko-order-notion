@@ -52,6 +52,8 @@ function Card({ icon: Icon, title, children, action, className = '' }) {
   )
 }
 
+const DISCOUNT_LABEL = { friends_family: 'Friends & family', website_sale: 'Website sale', other: 'Discount' }
+
 export default function OrderDetail() {
   const navigate = useNavigate()
   const { id } = useParams()
@@ -170,11 +172,26 @@ export default function OrderDetail() {
                       </span>
                     ))}
                   </div>
-                  {i.unitPrice != null && <p className="text-sm font-semibold text-ink">{money(i.unitPrice * i.quantity)}</p>}
+                  {i.unitPrice != null && (
+                    <div className="text-right">
+                      <p className="text-sm font-semibold text-ink">{money(i.unitPrice * i.quantity)}</p>
+                      {order.orderType !== 'PR' && i.listPrice > i.unitPrice && <p className="text-xs text-muted line-through">{money(i.listPrice * i.quantity)}</p>}
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
-            {order.orderType !== 'PR' && subtotal > 0 && subtotal !== order.amount && <p className="mt-2 text-right text-xs text-muted">Items total {money(subtotal)} · order total {money(order.amount)}</p>}
+            {/* Actual price, the discount and its kind, then what the customer pays */}
+            {order.orderType !== 'PR' && order.discount > 0 ? (
+              <dl className="mt-3 ml-auto max-w-xs space-y-1 border-t border-line pt-3 text-sm">
+                <div className="flex justify-between text-muted"><dt>Actual price</dt><dd className="tabular-nums">{money(order.listTotal)}</dd></div>
+                <div className="flex justify-between text-muted">
+                  <dt>{DISCOUNT_LABEL[order.discountType] || 'Discount'}{order.discountPct ? ` ${order.discountPct}%` : ''}{order.discountNote ? <span className="block text-xs text-faint">{order.discountNote}</span> : null}</dt>
+                  <dd className="tabular-nums">−{money(order.discount)}</dd>
+                </div>
+                <div className="flex justify-between font-semibold text-ink"><dt>Order total</dt><dd className="tabular-nums">{money(order.amount)}</dd></div>
+              </dl>
+            ) : order.orderType !== 'PR' && subtotal > 0 && subtotal !== order.amount && <p className="mt-2 text-right text-xs text-muted">Items total {money(subtotal)}, order total {money(order.amount)}</p>}
           </Card>
 
           {(hasMeasurements(m)) && (

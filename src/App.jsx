@@ -24,6 +24,7 @@ const Customers       = lazy(() => import('./pages/customers/Customers'))
 const CustomerProfile = lazy(() => import('./pages/customers/CustomerProfile'))
 const Catalogue       = lazy(() => import('./pages/catalogue/Catalogue'))
 const ProductPage     = lazy(() => import('./pages/catalogue/ProductPage'))
+const PriceList       = lazy(() => import('./pages/catalogue/PriceList'))
 const ResellerHome    = lazy(() => import('./pages/resellers/ResellerDashboard'))
 const ResellerStock   = lazy(() => import('./pages/resellers/ResellerStock'))
 const InventoryReport = lazy(() => import('./pages/resellers/InventoryReport'))
@@ -162,6 +163,7 @@ export default function App() {
                 <Route path="/catalogue" element={<Require permission="products:read"><Catalogue /></Require>} />
                 <Route path="/catalogue/collections/:collectionId" element={<Require permission="products:read"><Catalogue /></Require>} />
                 <Route path="/catalogue/products/:id" element={<Require permission="products:read"><ProductPage /></Require>} />
+                <Route path="/catalogue/prices" element={<Require permission="products:read"><PriceList /></Require>} />
                 <Route path="/inventory" element={<Require permission="inventory:read"><Inventory /></Require>} />
                 <Route path="/help" element={<Require permission="orders:read"><Help /></Require>} />
                 {FEATURES.finance && <>
