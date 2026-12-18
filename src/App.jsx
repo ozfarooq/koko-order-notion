@@ -20,6 +20,7 @@ const OrderDetail     = lazy(() => import('./pages/OrderDetail'))
 const BoardReadOnly   = lazy(() => import('./pages/BoardReadOnly'))
 const TrackOrder      = lazy(() => import('./pages/TrackOrder'))
 const Users           = lazy(() => import('./pages/Users'))
+const StudioDetails   = lazy(() => import('./pages/StudioDetails'))
 const Customers       = lazy(() => import('./pages/customers/Customers'))
 const CustomerProfile = lazy(() => import('./pages/customers/CustomerProfile'))
 const Catalogue       = lazy(() => import('./pages/catalogue/Catalogue'))
@@ -219,6 +220,7 @@ export default function App() {
 
                 <Route path="/docs/:slug" element={<Require permission="docs:read"><DocPage /></Require>} />
                 <Route path="/users" element={<Require permission="users:manage"><Users /></Require>} />
+                <Route path="/settings/studio" element={<Require permission="users:manage"><StudioDetails /></Require>} />
               </Route>
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

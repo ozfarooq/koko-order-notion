@@ -3,7 +3,7 @@ import { useNavigate, useParams, Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { toast } from 'sonner'
 import {
-  ArrowLeft, Pencil, Trash2, FileDown, Phone, Mail, MapPin, MessageCircle, Shirt, CreditCard, Ruler, Clock, Truck, StickyNote, User, Gift, Warehouse,
+  ArrowLeft, Pencil, Trash2, FileDown, Phone, Mail, MapPin, MessageCircle, Shirt, CreditCard, Ruler, Clock, Truck, StickyNote, User, Gift, Warehouse, Store, Bike, CheckCircle2,
 } from 'lucide-react'
 import { getOrderById, getOrderHistory, deleteOrder, updateOrder, addStockPieces, STATUS_OPTIONS, STOCK_SIZES } from '../data/storage'
 import { MEASUREMENT_FIELDS, hasMeasurements } from '../data/measurements'
@@ -15,6 +15,7 @@ import { FEATURES } from '../app/nav'
 import OrderPayments from './orders/OrderPayments'
 import { CourierBookModal, CourierShipment, TrackingNumberModal } from './orders/CourierBooking'
 import CustomerMessages from './orders/CustomerMessages'
+import HandoverModal from './orders/HandoverModal'
 import { shipmentCancel } from '../data/storage'
 import { confirmDialog } from '../ui/dialog'
 
@@ -52,6 +53,8 @@ function Card({ icon: Icon, title, children, action, className = '' }) {
   )
 }
 
+const FULFILMENT_OPTIONS = [['courier', 'Courier'], ['pickup', 'Studio pickup'], ['hand_delivery', 'Hand delivery']]
+const FULFILMENT_LABEL = Object.fromEntries(FULFILMENT_OPTIONS)
 const DISCOUNT_LABEL = { friends_family: 'Friends & Family', website_sale: 'Website Sale', other: 'Discount' }
 
 export default function OrderDetail() {
@@ -78,6 +81,10 @@ export default function OrderDetail() {
   const saveTracking = async ({ trackingNumber, courier }) => { setOrder(await updateOrder(id, { trackingNumber, courier })); toast.success('Saved') }
 
   const [booking, setBooking] = useState(false)
+  const [handing, setHanding] = useState(false)
+  const setFulfilment = async (v) => {
+    try { setOrder(await updateOrder(id, { fulfilment: v })); toast.success(`Delivery: ${FULFILMENT_LABEL[v]}`) } catch (err) { toast.error(err.message) }
+  }
   const [shipBusy, setShipBusy] = useState(null)
   const courierName = order?.shipment?.courierName || 'Courier'
   const cancelShipment = async () => {
@@ -272,9 +279,27 @@ export default function OrderDetail() {
           </Card>
           )}
 
-          <Card icon={Truck} title="Delivery">
+          <Card icon={order.fulfilment === 'pickup' ? Store : order.fulfilment === 'hand_delivery' ? Bike : Truck} title="Delivery">
             <div className="space-y-2 text-sm">
+              {/* How it reaches the customer: courier, collected from the studio, or our own delivery */}
+              <div className="flex items-center justify-between gap-2"><span className="text-muted">Method</span>
+                {can('orders:write') && !order.shipment?.bookedAt && !order.trackingNumber && !order.handedOverOn && !['Cancelled', 'Returned'].includes(order.status)
+                  ? <select className="input w-auto py-1 text-xs" value={order.fulfilment} onChange={(e) => setFulfilment(e.target.value)} aria-label="Delivery method">
+                      {FULFILMENT_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                    </select>
+                  : <span className="font-semibold text-ink">{FULFILMENT_LABEL[order.fulfilment] || 'Courier'}</span>}
+              </div>
               <div className="flex justify-between"><span className="text-muted">Due</span><span className="font-semibold text-ink">{fmtDate(order.deliveryDate)}</span></div>
+              {order.fulfilment !== 'courier' ? (
+                order.handedOverOn ? (
+                  <p className="flex items-start gap-2 rounded-lg bg-emerald-50 p-2.5 text-emerald-800 dark:bg-emerald-900/20 dark:text-emerald-200">
+                    <CheckCircle2 size={15} className="mt-0.5 flex-shrink-0" />
+                    <span>{order.fulfilment === 'pickup' ? 'Collected' : 'Delivered'} on {fmtDate(order.handedOverOn)}{order.handedOverBy ? ` by ${order.handedOverBy}` : ''}{order.status === 'Payment Pending' ? `. ${money(order.balanceDue)} still to come.` : ''}</span>
+                  </p>
+                ) : can('orders:write') && !['Cancelled', 'Returned'].includes(order.status) && (
+                  <div className="pt-1"><button className="btn-primary px-3 py-1.5 text-xs" onClick={() => setHanding(true)}>{order.fulfilment === 'pickup' ? <><Store size={14} />Mark collected</> : <><Bike size={14} />Mark delivered</>}</button></div>
+                )
+              ) : (<>
               <div className="flex items-center justify-between gap-2"><span className="text-muted">{order.shipment ? `${courierName} tracking` : 'Tracking'}</span>
                 <span className="flex items-center gap-1.5">
                   <span className="font-mono text-xs text-ink">{order.trackingNumber || <span className="font-sans text-faint">—</span>}</span>
@@ -286,6 +311,7 @@ export default function OrderDetail() {
                 )}
                 {order.shipment?.bookedAt && can('orders:write') && <button className="px-2 py-1.5 text-xs font-semibold text-rose-600 hover:underline" onClick={cancelShipment} disabled={!!shipBusy}>{shipBusy === 'cancel' ? 'Cancelling…' : 'Cancel booking'}</button>}
               </div>
+              </>)}
               {(order.address || order.city) && (
                 <p className="flex gap-2 text-ink-soft"><MapPin size={14} className="mt-0.5 flex-shrink-0 text-faint" /><span className="whitespace-pre-wrap">{[order.address, order.city, order.country || 'Pakistan'].filter(Boolean).join('\n')}</span></p>
               )}
@@ -295,6 +321,7 @@ export default function OrderDetail() {
       </motion.div>
 
       <CourierBookModal open={booking} orderId={id} onClose={() => setBooking(false)} onBooked={(o) => o && setOrder(o)} />
+      <HandoverModal open={handing} order={order} onClose={() => setHanding(false)} onDone={() => load()} />
       <TrackingNumberModal open={typing} order={order} onClose={() => setTyping(false)} onSave={saveTracking} />
       <RestockModal open={restocking} order={order} onClose={() => setRestocking(false)} />
 

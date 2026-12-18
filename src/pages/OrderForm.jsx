@@ -27,7 +27,12 @@ const EMPTY = {
   measurements: {},
   // A discount on the order: its kind, given in rupees or as a % of the items, and a note
   discountType: '', discountMode: 'rs', discountValue: '', discountNote: '',
+  // How it reaches the customer; '' = follow the channel (Studio and WhatsApp are collected from the studio)
+  fulfilment: '',
 }
+
+const FULFILMENTS = [['courier', 'Courier'], ['pickup', 'Studio pickup'], ['hand_delivery', 'Hand delivery']]
+const fulfilmentFor = (channel) => (['Studio', 'WhatsApp'].includes(channel) ? 'pickup' : 'courier')
 
 export const DISCOUNT_TYPES = [['friends_family', 'Friends & Family'], ['website_sale', 'Website Sale'], ['other', 'Other']]
 
@@ -118,6 +123,7 @@ export default function OrderForm() {
         discountMode: o.discountPct ? 'pct' : 'rs',
         discountValue: o.discountPct ? String(o.discountPct) : o.orderType !== 'PR' && Number(o.amount) < subtotal ? String(Math.round((subtotal - Number(o.amount)) * 100) / 100) : '',
         discountNote: o.discountNote || '',
+        fulfilment: o.fulfilment || 'courier',
         orderType: o.orderType || 'Sale', prHandle: o.prHandle || '',
         paymentNotes: o.paymentNotes, specialInstructions: o.specialInstructions, measurements: o.measurements || {},
       })
@@ -208,6 +214,7 @@ export default function OrderForm() {
       discountType: isPR || discount <= 0 ? '' : form.discountType,
       discountPct: !isPR && discount > 0 && form.discountMode === 'pct' && Number(form.discountValue) > 0 ? Number(form.discountValue) : '',
       discountNote: isPR || discount <= 0 ? '' : form.discountNote,
+      fulfilment: form.fulfilment || fulfilmentFor(form.channel),
       paymentNotes: form.paymentNotes, specialInstructions: form.specialInstructions, measurements: form.measurements,
     }
     try {
@@ -340,6 +347,16 @@ export default function OrderForm() {
           </Section>
 
           <Section icon={Truck} title="Delivery">
+            <div className="mb-4 flex flex-wrap gap-1.5">
+              {FULFILMENTS.map(([v, l]) => {
+                const on = (form.fulfilment || fulfilmentFor(form.channel)) === v
+                return (
+                  <button key={v} type="button" onClick={() => setForm((f) => ({ ...f, fulfilment: v }))}
+                    className={`rounded-full border px-3 py-1.5 text-sm font-medium transition ${on ? 'border-brand-primary bg-brand-primary text-white' : 'border-line bg-surface text-ink hover:border-plum-300'}`}>{l}</button>
+                )
+              })}
+            </div>
+            {(form.fulfilment || fulfilmentFor(form.channel)) === 'pickup' && <p className="mb-3 text-xs text-muted">The customer collects it from the studio: no courier booking. Mark it collected on the order when they do.</p>}
             <label className="flex w-fit cursor-pointer items-center gap-2 text-sm text-ink">
               <input type="checkbox" checked={form.sameAddress} onChange={(e) => setForm((f) => ({ ...f, sameAddress: e.target.checked,
                 ...(!e.target.checked && !f.deliveryAddress ? { deliveryAddress: f.address, deliveryCity: f.city, deliveryCountry: f.country } : {}) }))} />

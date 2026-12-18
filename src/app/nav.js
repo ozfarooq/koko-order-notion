@@ -113,6 +113,7 @@ export function buildNav({ can, user, resellers = [], messages = 0 }) {
     sections.push({ title: 'Settings', footer: true, items: [
       { to: '/users', label: 'Users', icon: Users },
       { to: '/couriers', label: 'Courier accounts', icon: Truck },
+      { to: '/settings/studio', label: 'Studio details', icon: Store },
     ] })
   }
   // Help, then the product documents (docs/*.mdx, owners only)

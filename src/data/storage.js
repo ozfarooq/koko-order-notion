@@ -227,6 +227,10 @@ export const getMessagesCount  = ()        => api('/messages/count')
 export const getNotifications   = ()        => api('/notifications')
 export const markNotificationsSeen = ()     => api('/notifications/seen', { method: 'POST' })
 export const checkNotifications = (force)   => api('/notifications/check', { method: 'POST', body: JSON.stringify({ force: !!force }) })
+// Collected from the studio or hand-delivered, with any money received then; the studio's details for the pickup message
+export const handOverOrder      = (id, body) => api(`/orders/${id}/handover`, { method: 'POST', body: JSON.stringify(body) })
+export const getStudioDetails   = ()         => api('/settings/studio')
+export const saveStudioDetails  = (body)     => api('/settings/studio', { method: 'PUT', body: JSON.stringify(body) })
 // Courier screens
 export const getCourierOverview = (courier)      => api(`/courier/overview${courier ? `?courier=${courier}` : ''}`)
 export const getCourierBookings = ()             => api('/courier/bookings')

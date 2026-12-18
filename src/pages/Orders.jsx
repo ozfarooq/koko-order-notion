@@ -302,7 +302,7 @@ export default function Orders() {
             <button className="inline-flex items-center gap-2 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20" onClick={handleCourierExcel} disabled={!!busy}>
               <Sheet size={14} />{busy === 'xlsx' ? 'Exporting…' : 'Trax sheet'}
             </button>
-            {can('orders:write') && <button className="inline-flex items-center gap-2 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20" onClick={() => setTraxOrders(selected())} disabled={!!busy}>
+            {can('orders:write') && <button className="inline-flex items-center gap-2 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20" onClick={() => { const all = selected(), courier = all.filter((o) => (o.fulfilment || 'courier') === 'courier'); if (courier.length < all.length) toast(`${all.length - courier.length} order${all.length - courier.length === 1 ? ' is' : 's are'} collected from the studio or hand-delivered: left out`); if (courier.length) setTraxOrders(courier) }} disabled={!!busy}>
               <Truck size={14} />Book courier
             </button>}
             {selected().some((o) => o.trackingNumber) && <button className="inline-flex items-center gap-2 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20" onClick={() => printAirwayBills(selected().filter((o) => o.trackingNumber).map((o) => o.id))} disabled={!!busy}>
