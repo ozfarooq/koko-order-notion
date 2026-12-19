@@ -57,19 +57,18 @@ export function StatCard({ label, value, prefix = '', sub, tone = 'default', ico
   const numeric = typeof value === 'number'
   return (
     <motion.div
-      className="card relative overflow-hidden p-4 sm:p-5"
-      whileHover={{ y: -2 }}
+      className="panel p-4 sm:p-5"
+      whileHover={{ y: -3 }}
       transition={{ duration: 0.2 }}
     >
       <div className="flex items-start justify-between gap-2">
         <p className="text-xs font-medium text-muted">{label}</p>
-        {Icon && <Icon size={16} className="text-faint" />}
+        {Icon && <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-plum-50 text-plum-600 dark:bg-plum-900/40 dark:text-plum-300"><Icon size={14} /></span>}
       </div>
       <p className={`mt-1.5 font-display text-[1.65rem] font-semibold leading-none ${TONES[tone]}`}>
         {prefix}{numeric ? <AnimatedNumber value={value} format={format} /> : value}
       </p>
       {sub && <p className="mt-1.5 text-xs text-faint">{sub}</p>}
-      <div className="gold-rule absolute bottom-0 left-0 right-0 opacity-60" />
     </motion.div>
   )
 }

@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useLocation, Navigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { Eye, EyeOff, ArrowRight } from 'lucide-react'
+import { Eye, EyeOff, ArrowRight, ClipboardList, Scissors, Truck, BookOpen } from 'lucide-react'
 import { useAuth, homeFor } from '../auth/AuthContext'
 import { getLookbook } from '../data/storage'
 import { LOOKBOOK } from '../data/lookbook'
 import { GalleryCanvas } from './login/GalleryCanvas'
 import { ease } from '../ui/motion'
+
+// What the CRM covers, on the dark tile under the form
+const MODULES = [[ClipboardList, 'Orders'], [Scissors, 'Production'], [Truck, 'Couriers'], [BookOpen, 'Books']]
 
 const TAGLINE = 'From the first cut to the final fitting, every Koko piece passes through here.'
 
@@ -70,6 +73,7 @@ export default function Login() {
         <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
           <span className="login-glow login-glow-a" />
           <span className="login-glow login-glow-b" />
+          <span className="login-glow login-glow-c" />
         </div>
         <motion.div variants={rise} className="flex items-center gap-3">
           <img src="/brand/emblem.png" alt="" className="h-12 w-auto dark:hidden" />
@@ -81,8 +85,8 @@ export default function Login() {
 
         <motion.div variants={rise} className="mt-6 h-64 overflow-hidden rounded-2xl sm:h-80 lg:hidden"><GalleryCanvas items={pieces} compact /></motion.div>
 
-        <div className="flex flex-1 items-center py-10">
-          <form onSubmit={handleSubmit} className="w-full max-w-sm space-y-5">
+        <div className="flex flex-1 flex-col justify-center gap-4 py-10">
+          <form onSubmit={handleSubmit} className="glass w-full max-w-md space-y-5 p-6 sm:p-8">
             <div>
               <p className="eyebrow flex items-center gap-2.5 text-accent">
                 <motion.span className="h-px bg-accent" initial={{ width: 0 }} animate={{ width: 22 }} transition={{ duration: 0.7, delay: 0.25, ease }} />
@@ -123,6 +127,16 @@ export default function Login() {
               </button>
             </motion.div>
           </form>
+          {/* The dark tile: what's inside */}
+          <motion.div variants={rise} className="tile-ink hidden w-full max-w-md items-center justify-between gap-2 px-5 py-4 sm:flex">
+            {MODULES.map(([Icon, label], i) => (
+              <motion.span key={label} className="flex flex-col items-center gap-1.5 text-[11px] font-medium text-[#F4EFF2]/70"
+                initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 1.2 + i * 0.08, ease }}>
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/[0.08] text-gold-300 ring-1 ring-white/10"><Icon size={16} /></span>
+                {label}
+              </motion.span>
+            ))}
+          </motion.div>
         </div>
 
         <motion.p variants={rise} className="text-xs text-faint">Koko Atelier CRM © {new Date().getFullYear()}</motion.p>
@@ -133,6 +147,12 @@ export default function Login() {
         <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.9, ease }}
           className="relative h-full overflow-hidden rounded-[28px] bg-sidebar shadow-lift">
           <GalleryCanvas items={pieces} />
+          {/* A glass caption over the lookbook */}
+          <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 1, ease }}
+            className="pointer-events-none absolute bottom-5 left-5 rounded-2xl border border-white/15 bg-[#1C1A1F]/45 px-4 py-3 text-[#F4EFF2] backdrop-blur-xl">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold-300">The Atelier</p>
+            <p className="mt-0.5 text-sm font-medium">Every piece, from the first cut to the final fitting</p>
+          </motion.div>
         </motion.div>
       </div>
     </div>

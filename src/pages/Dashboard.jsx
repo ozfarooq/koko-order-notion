@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { LayoutDashboard, TrendingUp, TrendingDown, Wallet, Scissors, CalendarClock, AlertTriangle, Store, RefreshCw, Shirt } from 'lucide-react'
-import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, BarChart, Bar, Cell } from 'recharts'
-import { getDashboard } from '../data/storage'
-import { PageHeader, StatCard, SkeletonCards, Skeleton, ErrorBanner, money, fmtDate } from '../ui/kit'
+import { TrendingUp, TrendingDown, Wallet, Scissors, CalendarClock, AlertTriangle, Store, RefreshCw, Shirt, ShoppingBag, Receipt, Banknote, Gift, Sparkles, ArrowUpRight, Sun, Moon, Sunrise } from 'lucide-react'
+import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, PieChart, Pie, Cell, ReferenceDot } from 'recharts'
+import { getDashboard, getNotifications } from '../data/storage'
+import { useAuth } from '../auth/AuthContext'
+import { StatCard, SkeletonCards, Skeleton, ErrorBanner, AnimatedNumber, money, fmtDate } from '../ui/kit'
 import { listParent, listItem } from '../ui/motion'
 import StatusBadge from '../components/StatusBadge'
 import { monthShort as monthYear, monthLabel, PayBadge } from './resellers/months'
@@ -19,7 +20,7 @@ const monthShort = (k) => new Date(`${k}-01`).toLocaleDateString('en-PK', { mont
 
 function Panel({ title, sub, children, className = '', action }) {
   return (
-    <motion.section variants={listItem} className={`card p-4 sm:p-5 ${className}`}>
+    <motion.section variants={listItem} className={`panel p-4 sm:p-5 ${className}`}>
       <div className="mb-4 flex items-start justify-between gap-3">
         <div><h2 className="font-display text-[17px] font-semibold text-ink">{titleCase(title)}</h2>{sub && <p className="text-xs text-muted">{sub}</p>}</div>
         {action}
@@ -30,7 +31,7 @@ function Panel({ title, sub, children, className = '', action }) {
 }
 
 // Horizontal bar list (collections, references, products) — no chart library needed
-function Bars({ rows, value, label, right, tone = 'bg-plum-500' }) {
+function Bars({ rows, value, label, right, tone = 'bg-gradient-to-r from-plum-500 to-plum-300' }) {
   const max = Math.max(1, ...rows.map(value))
   return (
     <ul className="space-y-2.5">
@@ -87,22 +88,48 @@ function RangePicker({ preset, custom, onPreset, onCustom }) {
   )
 }
 
-// A figure for the chosen dates, with the change against the period before (Shopify style)
-function Metric({ label, value, before, isMoney, note }) {
-  const c = before === undefined ? null : change(value || 0, before || 0)
-  const up = c != null && c > 0, down = c != null && c < 0
+// A small trend line for a figure (no axes, just the shape)
+function Spark({ data, color }) {
+  const id = `sp${useId().replace(/:/g, '')}`
+  if (!data || data.length < 2) return null
   return (
-    <motion.div variants={listItem} className="card p-4">
-      <p className="text-xs font-medium text-muted">{label}</p>
-      <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
-        <p className="font-display text-lg font-semibold tabular-nums text-ink sm:text-2xl">{isMoney ? money(value) : (value || 0).toLocaleString()}</p>
-        {c != null && c !== 0 && (
-          <span className={`flex items-center gap-0.5 text-xs font-semibold ${up ? 'text-emerald-600' : down ? 'text-rose-600' : 'text-muted'}`}>
-            {up ? <TrendingUp size={12} /> : <TrendingDown size={12} />}{Math.abs(c)}%
-          </span>
-        )}
+    <div className="h-10 w-24 flex-shrink-0 sm:w-28">
+      <ResponsiveContainer width="100%" height="100%">
+        <AreaChart data={data} margin={{ top: 2, right: 0, left: 0, bottom: 0 }}>
+          <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={color} stopOpacity={0.35} /><stop offset="100%" stopColor={color} stopOpacity={0} /></linearGradient></defs>
+          <Area type="monotone" dataKey="v" stroke={color} strokeWidth={1.75} fill={`url(#${id})`} animationDuration={900} />
+        </AreaChart>
+      </ResponsiveContainer>
+    </div>
+  )
+}
+
+function Change({ c }) {
+  if (c == null || c === 0) return null
+  return <span className={c > 0 ? 'chip-up' : 'chip-down'}>{c > 0 ? <TrendingUp size={11} /> : <TrendingDown size={11} />}{Math.abs(c)}%</span>
+}
+
+// A figure for the chosen dates, with the change against the period before (Shopify style) and its trend
+function Metric({ label, icon: Icon, value, before, isMoney, note, spark, dark }) {
+  const c = before === undefined ? null : change(value || 0, before || 0)
+  return (
+    <motion.div variants={listItem} whileHover={{ y: -3 }} transition={{ duration: 0.2 }} className={`${dark ? 'tile-ink' : 'panel'} p-4 sm:p-5`}>
+      <div className="flex items-center justify-between gap-2">
+        <span className={`flex min-w-0 items-center gap-2 text-xs font-medium ${dark ? 'muted-ink' : 'text-muted'}`}>
+          {Icon && <span className={`flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg ${dark ? 'bg-white/10 text-gold-300' : 'bg-plum-50 text-plum-600 dark:bg-plum-900/40 dark:text-plum-300'}`}><Icon size={14} /></span>}
+          <span className="truncate">{label}</span>
+        </span>
+        <Change c={c} />
       </div>
-      <p className="mt-0.5 text-[11px] text-faint">{note ?? `${isMoney ? money(before) : (before || 0).toLocaleString()} the period before`}</p>
+      <div className="mt-3 flex items-end justify-between gap-2">
+        <div className="min-w-0">
+          <p className={`font-display text-xl font-semibold leading-none tabular-nums sm:text-[1.65rem] ${dark ? '' : 'text-ink'}`}>
+            {isMoney && <span className={`mr-1 text-xs font-medium ${dark ? 'muted-ink' : 'text-muted'}`}>PKR</span>}<AnimatedNumber value={value || 0} />
+          </p>
+          <p className={`mt-1.5 truncate text-[11px] ${dark ? 'muted-ink' : 'text-faint'}`}>{note ?? `${isMoney ? money(before) : (before || 0).toLocaleString()} the period before`}</p>
+        </div>
+        <div className="hidden sm:block"><Spark data={spark} color={dark ? '#DDC79C' : '#7B2D45'} /></div>
+      </div>
     </motion.div>
   )
 }
@@ -120,7 +147,22 @@ function ChartTip({ active, payload, showMoney, byDay }) {
   )
 }
 
+const greeting = () => {
+  const h = Number(new Date().toLocaleString('en-GB', { hour: 'numeric', hour12: false, timeZone: 'Asia/Karachi' }))
+  return h < 12 ? ['Good morning', Sunrise] : h < 17 ? ['Good afternoon', Sun] : ['Good evening', Moon]
+}
+
+// What the bell says needs doing, shown under the greeting
+function useTodos() {
+  const [todos, setTodos] = useState([])
+  useEffect(() => { getNotifications().then((r) => setTodos(r?.todos || [])).catch(() => {}) }, [])
+  return todos
+}
+
 export default function Dashboard() {
+  const { user } = useAuth()
+  const todos = useTodos()
+  const [hello, HelloIcon] = greeting()
   const saved = readPref()
   const [preset, setPreset] = useState(saved?.preset || '30')
   const [custom, setCustom] = useState(saved?.custom || { from: shift(pkToday(), -29), to: pkToday() })
@@ -143,6 +185,11 @@ export default function Dashboard() {
   const statusRows = d ? Object.keys(STATUS_HEX).map((s) => ({ status: s, n: d.statuses[s] || 0 })).filter((r) => r.n > 0) : []
   const agingTotal = d ? d.aging.reduce((s, a) => s + (a.amount || 0), 0) : 0
   const tick = (v) => (byDay ? dayLabel(v) : monthShort(v))
+  const spark = (fn) => d?.series.map((p) => ({ v: fn(p) || 0 }))
+  const metric = d?.showMoney ? 'sales' : 'orders'
+  const peak = d?.series.reduce((best, p) => (p[metric] > (best?.[metric] || 0) ? p : best), null)
+  const statusTotal = statusRows.reduce((t, r) => t + r.n, 0)
+  const periodTotal = d ? (d.showMoney ? now.sales : now.orders) : 0
   const span = d ? rangeLabel(d.range) : ''
   const all = !!d?.range.all
   const prevSpan = d && !all ? rangeLabel({ from: d.range.prevFrom, to: d.range.prevTo }) : ''
@@ -151,9 +198,27 @@ export default function Dashboard() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
-      <PageHeader eyebrow={d ? fmtDate(d.today, { weekday: 'long', day: 'numeric', month: 'long' }) : 'Overview'} title="Dashboard" icon={LayoutDashboard}
-        subtitle="How Koko Atelier is doing at a glance"
-        actions={<button className="btn-secondary" onClick={load} disabled={loading}><RefreshCw size={14} className={loading ? 'animate-spin' : ''} />Refresh</button>} />
+      <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="flex items-center gap-2.5 text-2xl leading-tight text-ink sm:text-[1.9rem]">
+            <HelloIcon size={22} className="text-gold-500" />{hello}{user?.name ? `, ${user.name.split(' ')[0]}` : ''}
+          </h1>
+          <p className="mt-1 text-sm text-muted">
+            {fmtDate(d?.today || new Date(), { weekday: 'long', day: 'numeric', month: 'long' })}
+            {todos.length > 0 && <> · <span className="font-medium text-accent">{todos.length} thing{todos.length === 1 ? '' : 's'} need{todos.length === 1 ? 's' : ''} you today</span></>}
+          </p>
+          {todos.length > 0 && (
+            <div className="no-scrollbar mt-2.5 flex gap-2 overflow-x-auto">
+              {todos.slice(0, 4).map((t, i) => (
+                <Link key={i} to={t.link || '/'} className="group inline-flex flex-shrink-0 items-center gap-1.5 rounded-full border border-plum-100 bg-plum-50/70 px-3 py-1 text-xs font-medium text-plum-700 transition hover:border-plum-300 hover:bg-plum-50 dark:border-plum-800 dark:bg-plum-900/30 dark:text-plum-200">
+                  <Sparkles size={12} className="text-gold-500" />{t.title}<ArrowUpRight size={12} className="opacity-50 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:opacity-100" />
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+        <button className="btn-secondary self-start sm:self-auto" onClick={load} disabled={loading}><RefreshCw size={14} className={loading ? 'animate-spin' : ''} />Refresh</button>
+      </motion.div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <RangePicker preset={preset} custom={custom} onPreset={setPreset} onCustom={setCustom} />
         {d && <p className="text-xs text-muted">{all ? `All time: ${span}` : span}{!all && <span className="text-faint"> · compared with {prevSpan}</span>}</p>}
@@ -163,11 +228,11 @@ export default function Dashboard() {
       {!d ? <><SkeletonCards /><div className="grid gap-4 lg:grid-cols-3"><Skeleton className="h-80 lg:col-span-2" /><Skeleton className="h-80" /></div></> : (
         <motion.div variants={listParent} initial="hidden" animate="show" className={`space-y-6 transition-opacity ${loading ? 'opacity-60' : ''}`}>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {d.showMoney && <Metric label="Sales" value={now.sales} before={cmp(before.sales)} isMoney note={since} />}
-            <Metric label="Orders" value={now.orders} before={cmp(before.orders)} note={since} />
-            {d.showMoney && <Metric label="Average order value" value={now.averageOrder} before={cmp(before.averageOrder)} isMoney note={since} />}
-            {d.showMoney && <Metric label="Money received" value={now.collected} before={cmp(before.collected)} isMoney note={since} />}
-            {!d.showMoney && <Metric label="PR gifts sent" value={now.pr} before={cmp(before.pr)} note={since} />}
+            {d.showMoney && <Metric dark icon={Banknote} label="Sales" value={now.sales} before={cmp(before.sales)} isMoney note={since} spark={spark((p) => p.sales)} />}
+            <Metric dark={!d.showMoney} icon={ShoppingBag} label="Orders" value={now.orders} before={cmp(before.orders)} note={since} spark={spark((p) => p.orders)} />
+            {d.showMoney && <Metric icon={Receipt} label="Average order value" value={now.averageOrder} before={cmp(before.averageOrder)} isMoney note={since} spark={spark((p) => (p.orders ? p.sales / p.orders : 0))} />}
+            {d.showMoney && <Metric icon={Wallet} label="Money received" value={now.collected} before={cmp(before.collected)} isMoney note={since} spark={spark((p) => p.collected)} />}
+            {!d.showMoney && <Metric icon={Gift} label="PR gifts sent" value={now.pr} before={cmp(before.pr)} note={since} />}
           </div>
           {d.showMoney && now.pr > 0 && <p className="-mt-3 text-xs text-muted">{now.pr} PR gift{now.pr === 1 ? '' : 's'} ({money(now.prValue)}) sent in these dates, not counted as sales.</p>}
 
@@ -183,37 +248,64 @@ export default function Dashboard() {
           </div>
 
           <div className="grid gap-4 lg:grid-cols-3">
-            <Panel title={d.showMoney ? 'Sales over time' : 'Orders over time'} sub={all ? `${span}, by month of order date` : `${span}, by order date · dashed line = ${prevSpan}`} className="lg:col-span-2">
+            <motion.section variants={listItem} className="tile-ink p-4 sm:p-5 lg:col-span-2">
+              <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="font-display text-[17px] font-semibold">{d.showMoney ? 'Sales Over Time' : 'Orders Over Time'}</h2>
+                  <p className="muted-ink text-xs">{all ? `${span}, by month of order date` : `${span}, by order date`}</p>
+                </div>
+                <div className="text-right">
+                  <p className="font-display text-xl font-semibold tabular-nums">{d.showMoney ? money(periodTotal) : `${periodTotal} orders`}</p>
+                  {!all && <p className="muted-ink flex items-center justify-end gap-3 text-[11px]"><span className="flex items-center gap-1"><span className="h-0.5 w-3 rounded bg-gold-300" />This period</span><span className="flex items-center gap-1"><span className="w-3 border-t border-dashed border-white/40" />{prevSpan}</span></p>}
+                </div>
+              </div>
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={d.series} margin={{ top: 4, right: 4, left: -12, bottom: 0 }}>
+                  <AreaChart data={d.series} margin={{ top: 22, right: 8, left: -12, bottom: 0 }}>
                     <defs>
-                      <linearGradient id="rev" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#7B2D45" stopOpacity={0.35} /><stop offset="100%" stopColor="#7B2D45" stopOpacity={0} /></linearGradient>
+                      <linearGradient id="rev" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#C9A96E" stopOpacity={0.38} /><stop offset="60%" stopColor="#7B2D45" stopOpacity={0.18} /><stop offset="100%" stopColor="#7B2D45" stopOpacity={0} /></linearGradient>
                     </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="currentColor" className="text-line" vertical={false} />
-                    <XAxis dataKey="at" tickFormatter={tick} minTickGap={24} tick={{ fontSize: 11, fill: 'currentColor' }} className="text-faint" axisLine={false} tickLine={false} />
-                    <YAxis tickFormatter={compact} tick={{ fontSize: 11, fill: 'currentColor' }} className="text-faint" axisLine={false} tickLine={false} allowDecimals={false} />
-                    <Tooltip content={<ChartTip showMoney={d.showMoney} byDay={byDay} />} />
-                    {!all && <Area type="monotone" dataKey={d.showMoney ? 'prevSales' : 'prevOrders'} stroke="#B8A487" strokeWidth={1.75} strokeDasharray="5 4" fill="none" isAnimationActive={false} />}
-                    <Area type="monotone" dataKey={d.showMoney ? 'sales' : 'orders'} stroke="#7B2D45" strokeWidth={2.5} fill="url(#rev)" isAnimationActive={false} />
+                    <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
+                    <XAxis dataKey="at" tickFormatter={tick} minTickGap={24} tick={{ fontSize: 11, fill: 'rgba(244,239,242,0.45)' }} axisLine={false} tickLine={false} />
+                    <YAxis tickFormatter={compact} tick={{ fontSize: 11, fill: 'rgba(244,239,242,0.45)' }} axisLine={false} tickLine={false} allowDecimals={false} />
+                    <Tooltip content={<ChartTip showMoney={d.showMoney} byDay={byDay} />} cursor={{ stroke: 'rgba(221,199,156,0.4)', strokeWidth: 1 }} />
+                    {!all && <Area type="monotone" dataKey={d.showMoney ? 'prevSales' : 'prevOrders'} stroke="rgba(244,239,242,0.35)" strokeWidth={1.5} strokeDasharray="5 4" fill="none" isAnimationActive={false} />}
+                    <Area type="monotone" dataKey={metric} stroke="#DDC79C" strokeWidth={2.5} fill="url(#rev)" animationDuration={1100} style={{ filter: 'drop-shadow(0 0 6px rgba(201,169,110,0.55))' }} />
+                    {peak && peak[metric] > 0 && (
+                      <ReferenceDot x={peak.at} y={peak[metric]} r={4.5} fill="#DDC79C" stroke="#1C1A1F" strokeWidth={2}
+                        label={{ value: byDay ? 'Best day' : 'Best month', position: 'top', offset: 10, fill: '#F4EFF2', fontSize: 11, fontWeight: 600 }} />
+                    )}
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
-            </Panel>
+            </motion.section>
 
             <Panel title="Orders by status" sub={`Orders placed ${span}`}>
-              <div className="h-64">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={statusRows} layout="vertical" margin={{ top: 0, right: 36, left: 0, bottom: 0 }}>
-                    <XAxis type="number" hide allowDecimals={false} />
-                    <YAxis type="category" dataKey="status" width={110} tick={{ fontSize: 11, fill: 'currentColor' }} className="text-muted" axisLine={false} tickLine={false} />
-                    <Tooltip cursor={{ fill: 'rgba(216,195,165,0.25)' }} formatter={(v) => [`${v} orders`, '']} separator="" />
-                    <Bar dataKey="n" radius={[0, 6, 6, 0]} barSize={16} label={{ position: 'right', fontSize: 11, fill: 'currentColor' }}>
-                      {statusRows.map((r) => <Cell key={r.status} fill={STATUS_HEX[r.status]} />)}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
+              {statusTotal === 0 ? <p className="py-16 text-center text-sm text-muted">No orders in these dates.</p> : <>
+                <div className="relative h-44">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie data={statusRows} dataKey="n" nameKey="status" innerRadius="70%" outerRadius="94%" paddingAngle={2} cornerRadius={5} stroke="none" startAngle={90} endAngle={-270} animationDuration={900}>
+                        {statusRows.map((r) => <Cell key={r.status} fill={STATUS_HEX[r.status]} />)}
+                      </Pie>
+                      <Tooltip formatter={(v, n) => [`${v} orders`, n]} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                  <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                    <p className="font-display text-3xl font-semibold leading-none text-ink"><AnimatedNumber value={statusTotal} /></p>
+                    <p className="mt-1 text-[11px] text-muted">orders</p>
+                  </div>
+                </div>
+                <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
+                  {statusRows.map((r) => (
+                    <li key={r.status} className="flex items-center gap-2">
+                      <span className="h-2 w-2 flex-shrink-0 rounded-full" style={{ background: STATUS_HEX[r.status] }} />
+                      <span className="flex-1 truncate text-muted">{r.status}</span>
+                      <span className="font-semibold tabular-nums text-ink">{r.n}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>}
             </Panel>
           </div>
 
@@ -223,8 +315,8 @@ export default function Dashboard() {
                 <ul className="divide-y divide-line">
                   {d.upcoming.map((o) => (
                     <li key={o.id}>
-                      <Link to={`/orders/${o.id}`} className="flex items-center gap-3 py-2.5 transition hover:bg-subtle/50">
-                        <div className={`w-14 flex-shrink-0 rounded-lg py-1 text-center ${o.overdue ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300' : 'bg-subtle text-ink'}`}>
+                      <Link to={`/orders/${o.id}`} className="-mx-2 flex items-center gap-3 rounded-xl px-2 py-2.5 transition hover:bg-subtle/70">
+                        <div className={`w-14 flex-shrink-0 rounded-lg py-1 text-center ${o.overdue ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300' : 'bg-plum-950 text-[#F4EFF2] dark:bg-plum-900'}`}>
                           <p className="text-[10px] font-semibold uppercase">{fmtDate(o.deliveryDate, { month: 'short' })}</p>
                           <p className="font-display text-lg font-semibold leading-none">{fmtDate(o.deliveryDate, { day: 'numeric' })}</p>
                         </div>
@@ -242,6 +334,13 @@ export default function Dashboard() {
                 <div className="flex flex-col items-center py-8 text-center"><Wallet className="mb-2 text-emerald-600" /><p className="text-sm font-medium text-ink">All balances are cleared</p><p className="text-xs text-muted">Nothing is owed right now.</p></div>
               ) : (
                 <ul className="space-y-3">
+                  <li className="flex h-2.5 overflow-hidden rounded-full bg-subtle2">
+                    {d.aging.map((a, i) => (
+                      <motion.span key={a.bucket} className={['bg-amber-400', 'bg-orange-500', 'bg-rose-600'][i]} initial={{ width: 0 }}
+                        animate={{ width: `${(d.showMoney ? (agingTotal ? a.amount / agingTotal : 0) : a.orders / Math.max(1, d.aging.reduce((t, x) => t + x.orders, 0))) * 100}%` }}
+                        transition={{ duration: 0.8, delay: 0.2 + i * 0.1, ease: [0.22, 1, 0.36, 1] }} />
+                    ))}
+                  </li>
                   {d.aging.map((a, i) => (
                     <li key={a.bucket} className="flex items-center gap-3">
                       <span className={`h-9 w-1.5 rounded-full ${['bg-amber-400', 'bg-orange-500', 'bg-rose-600'][i]}`} />
@@ -276,7 +375,7 @@ export default function Dashboard() {
             <Panel title="Sales by channel" sub={`Where orders were placed, ${span}`}>
               {d.channels.length === 0 ? <p className="py-6 text-center text-sm text-muted">No sales in these dates.</p>
                 : <Bars rows={d.channels} value={(r) => (d.showMoney ? r.revenue : r.orders)} label={(r) => r.name}
-                    right={(r) => `${r.orders} order${r.orders === 1 ? '' : 's'}${d.showMoney ? ` · ${money(r.revenue)}` : ''}`} tone="bg-gold-400" />}
+                    right={(r) => `${r.orders} order${r.orders === 1 ? '' : 's'}${d.showMoney ? ` · ${money(r.revenue)}` : ''}`} tone="bg-gradient-to-r from-gold-500 to-gold-300" />}
             </Panel>
           </div>
 
@@ -284,7 +383,7 @@ export default function Dashboard() {
             <Panel title="Resellers" sub="Consignment stock and what is owed to Koko">
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {d.resellers.map((r) => (
-                  <Link key={r.id} to={`/resellers/${r.id}`} className="rounded-xl border border-line p-4 transition hover:border-plum-300 hover:shadow-sm">
+                  <Link key={r.id} to={`/resellers/${r.id}`} className="rounded-xl border border-line bg-canvas/40 p-4 transition hover:-translate-y-0.5 hover:border-plum-300 hover:shadow-soft">
                     <div className="mb-3 flex items-center gap-2"><Store size={16} className="text-gold-600" /><p className="font-display text-lg font-semibold text-ink">{r.name}</p></div>
                     <dl className="grid grid-cols-3 gap-2 text-xs">
                       <div><dt className="text-muted">At store</dt><dd className="font-display text-[17px] font-semibold text-ink">{r.atStore}</dd>{r.stockValue != null && <dd className="text-faint">{r.currency} {r.stockValue.toLocaleString()}</dd>}</div>

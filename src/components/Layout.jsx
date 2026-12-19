@@ -41,18 +41,24 @@ function SideLink({ item, collapsed, nested }) {
       title={collapsed ? titleCase(item.label) : undefined}
       className={({ isActive }) =>
         `group relative flex items-center gap-3 rounded-lg ${nested ? 'py-1.5 pl-3 text-[13px]' : 'py-2 pl-3 text-sm'} pr-3 font-medium transition
-         ${isActive ? 'bg-plum-900 text-[#F4EFF2]' : 'text-[#F4EFF2]/55 hover:bg-white/5 hover:text-[#F4EFF2]'}`
+         ${isActive ? 'text-[#F4EFF2]' : 'text-[#F4EFF2]/55 hover:bg-white/5 hover:text-[#F4EFF2]'}`
       }
     >
       {({ isActive }) => (
         <>
-          {isActive && <motion.span layoutId="nav-active" className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r bg-gold-400" transition={{ duration: 0.3, ease }} />}
-          <Icon size={nested ? 15 : 17} className={isActive ? 'text-gold-400' : ''} />
-          {!collapsed && <span className="flex-1 truncate">{titleCase(item.label)}</span>}
-          {!collapsed && item.count > 0 && <span className="text-[11px] tabular-nums text-[#F4EFF2]/45">{item.count}</span>}
+          {/* The highlight glides from the last page's item to this one */}
+          {isActive && (
+            <motion.span layoutId="nav-active" transition={{ type: 'spring', stiffness: 420, damping: 36 }}
+              className="absolute inset-0 rounded-lg bg-gradient-to-r from-plum-500/45 via-plum-900 to-plum-900 shadow-[0_6px_20px_-8px_rgba(123,45,69,0.8)] ring-1 ring-white/[0.07]">
+              <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r bg-gold-400" />
+            </motion.span>
+          )}
+          <Icon size={nested ? 15 : 17} className={`relative ${isActive ? 'text-gold-400' : ''}`} />
+          {!collapsed && <span className="relative flex-1 truncate">{titleCase(item.label)}</span>}
+          {!collapsed && item.count > 0 && <span className="relative text-[11px] tabular-nums text-[#F4EFF2]/45">{item.count}</span>}
           {item.badge > 0 && (collapsed
             ? <span className="absolute right-1.5 top-1 h-2 w-2 rounded-full bg-gold-400" />
-            : <span className="rounded-full bg-gold-400/90 px-1.5 text-[10px] font-bold text-plum-950">{item.badge}</span>)}
+            : <span className="relative rounded-full bg-gold-400/90 px-1.5 text-[10px] font-bold text-plum-950">{item.badge}</span>)}
         </>
       )}
     </NavLink>
@@ -264,9 +270,11 @@ export default function Layout() {
       </motion.aside>
 
       {/* ── Main column ── */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="relative flex min-w-0 flex-1 flex-col">
+        {/* Soft wine and champagne glows behind every page */}
+        <div aria-hidden className="ambient print:hidden"><span className="a" /><span className="b" /></div>
         {/* Top bar */}
-        <header className="flex h-14 flex-shrink-0 items-center gap-2 print:hidden border-b border-line bg-surface/80 px-3 backdrop-blur md:h-16 md:px-6">
+        <header className="relative z-30 flex h-14 flex-shrink-0 items-center gap-2 print:hidden border-b border-line bg-surface/80 px-3 backdrop-blur md:h-16 md:px-6">
           <div className="flex items-center gap-2 md:hidden">
             <img src="/brand/emblem.png" alt="" className="h-9 w-auto dark:hidden" />
             <img src="/brand/emblem-white.png" alt="" className="hidden h-9 w-auto dark:block" />
@@ -294,12 +302,12 @@ export default function Layout() {
           </button>
         </header>
 
-        <main className="flex-1 overflow-y-auto pb-20 md:pb-0 print:overflow-visible print:pb-0">
+        <main className="relative z-10 flex-1 overflow-y-auto pb-20 md:pb-0 print:overflow-visible print:pb-0">
           <AnimatePresence mode="wait">
             <motion.div
               key={pathname}
-              initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.22, ease }}
+              initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.26, ease }}
               className="h-full"
             >
               <Outlet />

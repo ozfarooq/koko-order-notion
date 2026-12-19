@@ -99,11 +99,46 @@
   .gold-rule { @apply h-px bg-gradient-to-r from-plum-300/70 via-gold-400/40 to-transparent; }
 }
 
+/* ── Glass & ink tiles (Dec 2026) ──────────────────────────────────
+   panel      light card with a faint wine-to-champagne hairline along the top
+   glass      see-through card for use over the ambient glow (blur on larger screens only)
+   tile-ink   the dark tile: ink with a wine glow from one corner and champagne from the other
+   ambient    slow wine and champagne glows behind the page                                     */
+@layer components {
+  .panel { @apply relative overflow-hidden rounded-2xl border border-line bg-surface shadow-soft; }
+  .panel::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 1px; pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgb(123 45 69 / 0.35), rgb(201 169 110 / 0.45), transparent); }
+  .glass { @apply relative overflow-hidden rounded-2xl border border-white/70 bg-surface/75 shadow-soft dark:border-white/[0.07] dark:bg-surface/70 md:backdrop-blur-xl; }
+  .tile-ink { @apply relative isolate overflow-hidden rounded-2xl border border-white/[0.06] text-[#F4EFF2] shadow-lift;
+    background:
+      radial-gradient(120% 90% at 0% 0%, rgb(123 45 69 / 0.55), transparent 55%),
+      radial-gradient(90% 80% at 100% 100%, rgb(201 169 110 / 0.20), transparent 60%),
+      linear-gradient(160deg, #2A2230, #1C1A1F 60%); }
+  .dark .tile-ink { border-color: rgb(217 138 162 / 0.14);
+    background:
+      radial-gradient(120% 90% at 0% 0%, rgb(123 45 69 / 0.6), transparent 55%),
+      radial-gradient(90% 80% at 100% 100%, rgb(201 169 110 / 0.16), transparent 60%),
+      linear-gradient(160deg, #2B2030, #19161C 60%); }
+  .tile-ink .muted-ink { color: rgb(244 239 242 / 0.6); }
+  .chip-up { @apply inline-flex items-center gap-0.5 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300; }
+  .chip-down { @apply inline-flex items-center gap-0.5 rounded-full bg-rose-50 px-1.5 py-0.5 text-[11px] font-semibold text-rose-700 dark:bg-rose-900/30 dark:text-rose-300; }
+  .tile-ink .chip-up { @apply bg-emerald-400/15 text-emerald-300; }
+  .tile-ink .chip-down { @apply bg-rose-400/15 text-rose-300; }
+}
+.ambient { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+.ambient span { position: absolute; border-radius: 9999px; filter: blur(90px); will-change: transform; }
+.ambient .a { width: 34rem; height: 34rem; right: -10rem; top: -12rem; background: rgb(123 45 69 / 0.10); animation: login-drift-b 30s ease-in-out infinite alternate; }
+.ambient .b { width: 28rem; height: 28rem; left: -8rem; bottom: -10rem; background: rgb(201 169 110 / 0.14); animation: login-drift-a 34s ease-in-out infinite alternate; }
+.dark .ambient .a { background: rgb(123 45 69 / 0.22); }
+.dark .ambient .b { background: rgb(201 169 110 / 0.07); }
+@media (max-width: 767px) { .ambient span { filter: blur(60px); animation: none; } }
+
 /* ── Login showcase motion ── */
 /* Soft glows drifting behind the sign-in form */
 .login-glow { position: absolute; border-radius: 9999px; filter: blur(70px); will-change: transform; }
 .login-glow-a { width: 26rem; height: 26rem; left: -8rem; top: 30%; background: rgba(123, 45, 69, 0.13); animation: login-drift-a 22s ease-in-out infinite alternate; }
 .login-glow-b { width: 22rem; height: 22rem; right: -6rem; bottom: -4rem; background: rgba(201, 169, 110, 0.18); animation: login-drift-b 26s ease-in-out infinite alternate; }
+.login-glow-c { width: 18rem; height: 18rem; left: 35%; top: 8%; background: rgba(169, 80, 107, 0.10); animation: login-drift-b 28s ease-in-out infinite alternate; }
 .dark .login-glow-a { background: rgba(123, 45, 69, 0.28); }
 .dark .login-glow-b { background: rgba(201, 169, 110, 0.10); }
 @keyframes login-drift-a { from { transform: translate(0, 0) scale(1) } to { transform: translate(7rem, -5rem) scale(1.15) } }
