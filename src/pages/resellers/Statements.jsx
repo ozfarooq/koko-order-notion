@@ -167,9 +167,9 @@ function StatementView({ reseller, pieces, payments, months, showPkr, onRecord }
           </table>
         )}
         <div className="mt-5 grid gap-3 text-sm sm:grid-cols-3">
-          <div className="rounded-xl border border-line bg-surface p-4 shadow-sm"><p className="text-xs text-muted">Net payable to Koko</p><p className="font-display text-2xl font-semibold text-ink">{cur} {f2(t.payable)}</p></div>
-          <div className="rounded-xl border border-line bg-surface p-4 shadow-sm"><p className="text-xs text-muted">Already paid</p><p className="font-display text-2xl font-semibold text-emerald-700 dark:text-emerald-400">{cur} {f2(paidHere)}</p></div>
-          <div className="rounded-xl border border-line bg-surface p-4 shadow-sm"><p className="text-xs text-muted">Still owed</p><p className="font-display text-2xl font-semibold text-rose-600">{cur} {f2(t.payable - paidHere)}</p></div>
+          <div className="card p-4"><p className="text-xs text-muted">Net payable to Koko</p><p className="font-display text-2xl font-semibold text-ink">{cur} {f2(t.payable)}</p></div>
+          <div className="card p-4"><p className="text-xs text-muted">Already paid</p><p className="font-display text-2xl font-semibold text-emerald-700 dark:text-emerald-400">{cur} {f2(paidHere)}</p></div>
+          <div className="card p-4"><p className="text-xs text-muted">Still owed</p><p className="font-display text-2xl font-semibold text-rose-600">{cur} {f2(t.payable - paidHere)}</p></div>
         </div>
         {period !== 'all' && (
           <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
@@ -231,7 +231,7 @@ function OutfitPicker({ available, used, onPick, cur }) {
               <p className="eyebrow mb-2">{name}</p>
               <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7">
                 {outfits.map((o) => (
-                  <div key={o.productId} className="overflow-hidden rounded-xl border border-line bg-surface">
+                  <div key={o.productId} className="card overflow-hidden">
                     <div className="aspect-[3/4] bg-subtle">{o.imageUrl && <img src={o.imageUrl} alt="" className="h-full w-full object-cover object-top" loading="lazy" />}</div>
                     <div className="space-y-1.5 p-2">
                       <div><p className="truncate text-sm font-medium text-ink">{o.name}</p><p className="text-[11px] text-muted">{cur} {f0(o.price)}</p></div>

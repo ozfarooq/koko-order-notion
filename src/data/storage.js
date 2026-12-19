@@ -120,6 +120,8 @@ export const updateCustomer  = (id, upd) => api(`/customers/${id}`, { method: 'P
 export const mergeCustomer   = (id, intoId) => api(`/customers/${id}/merge`, { method: 'POST', body: JSON.stringify({ intoId }) })
 
 export const getCollections   = () => api('/collections')
+export const getCatalogueInsights = () => api('/catalogue/insights')
+export const getCustomerInsights = () => api('/customers/insights')
 export const getProduct       = (id) => api(`/products/${id}`)
 export const updateProduct    = (id, upd) => api(`/products/${id}`, { method: 'PATCH', body: JSON.stringify(upd) }).then((p) => { productsPromise = null; return p })
 // Catalogue › Price list: every outfit's actual price (saving clears the cached product list)

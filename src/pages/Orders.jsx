@@ -255,7 +255,7 @@ export default function Orders() {
           )}
         </div>
         {dates && !loading && (
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-xl border border-line bg-surface px-4 py-2.5 text-sm">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 card px-4 py-2.5 text-sm">
             <span className="text-muted">{dates[0] === dates[1] ? fmtDate(dates[0]) : `${dates[0] > '0001' ? fmtDate(dates[0]) : 'Start'} – ${dates[1] < '9999' ? fmtDate(dates[1]) : 'today'}`} · by order date</span>
             <span><span className="font-semibold text-ink">{period.orders}</span> <span className="text-muted">order{period.orders === 1 ? '' : 's'}{period.pr ? ` (${period.pr} PR)` : ''}</span></span>
             <span><span className="text-muted">Sales</span> <span className="font-semibold text-ink">{money(period.sales)}</span></span>

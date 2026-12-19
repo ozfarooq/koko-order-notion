@@ -23,7 +23,7 @@ export default function CourierOverview() {
         actions={<><CourierPicker /><SyncButton onDone={load} auto /></>} />
       {!d ? <SkeletonCards count={4} /> : <>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatCard label="On the way" value={d.stages['Awaiting pickup'] + d.stages['In transit']} sub={`${d.stages['Awaiting pickup']} awaiting pickup · ${d.stages['In transit']} in transit`} />
+          <StatCard dark label="On the way" value={d.stages['Awaiting pickup'] + d.stages['In transit']} sub={`${d.stages['Awaiting pickup']} awaiting pickup · ${d.stages['In transit']} in transit`} />
           <StatCard label="Owed to you (delivered, not paid)" value={Math.round(d.awaitingPayout.expected)} prefix="PKR " tone="orange" sub={`${d.awaitingPayout.parcels} parcel${d.awaitingPayout.parcels === 1 ? '' : 's'} · ${pkr(d.awaitingPayout.collect)} collected${d.onTheWay?.payouts ? ` · ${pkr(d.onTheWay.paid)} processed, not in the bank yet` : ''}`} />
           <StatCard label="Paid this month" value={Math.round(d.month.paid)} prefix="PKR " tone="green" sub={`${d.month.payouts} payout${d.month.payouts === 1 ? '' : 's'} · charges ${pkr(d.month.charges)}`} />
           <StatCard label="Paid all time" value={Math.round(d.allTime.paid)} prefix="PKR " sub={`${d.allTime.payouts} payouts · ${pkr(d.allTime.collection)} collected`} />

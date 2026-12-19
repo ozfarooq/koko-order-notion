@@ -102,7 +102,7 @@ export default function ResellerDashboard() {
 
       {showMoney && data && reseller && (
         <div className="grid gap-3 sm:grid-cols-3">
-          <StatCard label={isReseller ? 'Payable to Koko now' : 'Owed to Koko now'} value={stats.owed} prefix={`${cur} `} tone="orange" icon={Wallet} />
+          <StatCard dark label={isReseller ? 'Payable to Koko now' : 'Owed to Koko now'} value={stats.owed} prefix={`${cur} `} tone="orange" icon={Wallet} />
           <StatCard label="Stock value at store" value={stats.stockValue} prefix={`${cur} `} tone="gold" icon={Store} />
           <StatCard label="Total sold (gross)" value={stats.soldValue} prefix={`${cur} `} icon={TrendingUp} />
         </div>

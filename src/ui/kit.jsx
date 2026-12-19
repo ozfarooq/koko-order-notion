@@ -11,7 +11,7 @@ export function PageHeader({ eyebrow, title, subtitle, actions, icon: Icon }) {
     <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="flex items-start gap-3">
         {Icon && (
-          <div className="mt-1 hidden h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-plum-50 text-plum-600 ring-1 ring-plum-100 dark:bg-plum-900/40 dark:text-plum-300 dark:ring-plum-800 sm:flex">
+          <div className="mt-1 hidden h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-plum-500 to-plum-950 text-gold-300 shadow-[0_8px_20px_-10px_rgba(123,45,69,0.9)] ring-1 ring-white/10 sm:flex">
             <Icon size={20} />
           </div>
         )}
@@ -53,22 +53,22 @@ const TONES = {
   red: 'text-rose-600 dark:text-rose-400',
   orange: 'text-orange-600 dark:text-orange-400',
 }
-export function StatCard({ label, value, prefix = '', sub, tone = 'default', icon: Icon, format }) {
+export function StatCard({ label, value, prefix = '', sub, tone = 'default', icon: Icon, format, dark }) {
   const numeric = typeof value === 'number'
   return (
     <motion.div
-      className="panel p-4 sm:p-5"
+      className={`${dark ? 'tile-ink' : 'panel'} p-4 sm:p-5`}
       whileHover={{ y: -3 }}
       transition={{ duration: 0.2 }}
     >
       <div className="flex items-start justify-between gap-2">
-        <p className="text-xs font-medium text-muted">{label}</p>
-        {Icon && <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-plum-50 text-plum-600 dark:bg-plum-900/40 dark:text-plum-300"><Icon size={14} /></span>}
+        <p className={`text-xs font-medium ${dark ? 'muted-ink' : 'text-muted'}`}>{label}</p>
+        {Icon && <span className={`flex h-7 w-7 items-center justify-center rounded-lg ${dark ? 'bg-white/10 text-gold-300' : 'bg-plum-50 text-plum-600 dark:bg-plum-900/40 dark:text-plum-300'}`}><Icon size={14} /></span>}
       </div>
-      <p className={`mt-1.5 font-display text-[1.65rem] font-semibold leading-none ${TONES[tone]}`}>
+      <p className={`mt-1.5 font-display text-[1.65rem] font-semibold leading-none ${dark ? 'text-[#F4EFF2]' : TONES[tone]}`}>
         {prefix}{numeric ? <AnimatedNumber value={value} format={format} /> : value}
       </p>
-      {sub && <p className="mt-1.5 text-xs text-faint">{sub}</p>}
+      {sub && <p className={`mt-1.5 text-xs ${dark ? 'muted-ink' : 'text-faint'}`}>{sub}</p>}
     </motion.div>
   )
 }
@@ -104,7 +104,7 @@ export function EmptyState({ icon: Icon, title, hint, action }) {
   return (
     <div className="card flex flex-col items-center gap-3 px-6 py-14 text-center">
       {Icon && (
-        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-plum-50 text-plum-400 dark:bg-plum-900/40">
+        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-plum-500 to-plum-950 text-gold-300 shadow-[0_10px_24px_-12px_rgba(123,45,69,0.9)] ring-1 ring-white/10">
           <Icon size={24} />
         </div>
       )}
@@ -140,7 +140,7 @@ export function Modal({ open, onClose, title, subtitle, children, footer, size =
     <AnimatePresence>
       {open && (
         <motion.div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-plum-950/40 backdrop-blur-[2px] sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-plum-950/45 backdrop-blur-sm sm:items-center sm:p-4"
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
           onMouseDown={onClose}
         >

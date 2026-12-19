@@ -18,7 +18,7 @@ const near = (a, b, msg) => assert.ok(Math.abs(Number(a) - Number(b)) < 1, `${ms
 
 test('every report runs for the owner, with cards, a table and charts in the agreed shape', async () => {
   const cat = reports.catalogue(owner)
-  assert.equal(cat.length, 33)
+  assert.equal(cat.length, 47)
   for (const r of cat) {
     const out = await reports.runReport(r.id, { from: '2025-07-01', to: today }, owner)
     assert.ok(Array.isArray(out.cards) && Array.isArray(out.charts) && Array.isArray(out.table.rows), r.id)

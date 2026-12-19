@@ -676,7 +676,7 @@ export default function Inventory() {
       {!data ? <SkeletonCards count={4} /> : (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Card to="samples"><StatCard label="Shoot samples" value={samples.length} icon={Camera} tone="plum" sub={atShoot ? `${atShoot} at the shoot` : 'At the studio'} /></Card>
-          <Card to="stock"><StatCard label="Studio stock" value={data.stats.atStudio} icon={Warehouse} sub={data.stats.damagedForSale ? `${data.stats.damagedForSale} damaged, for sale` : 'Returns, spares, ready pieces'} /></Card>
+          <Card to="stock"><StatCard dark label="Studio stock" value={data.stats.atStudio} icon={Warehouse} sub={data.stats.damagedForSale ? `${data.stats.damagedForSale} damaged, for sale` : 'Returns, spares, ready pieces'} /></Card>
           <Card to="making"><StatCard label="Being made" value={data.stats.inProduction} icon={Scissors} tone="orange" sub="For the next shipment" /></Card>
           <StatCard label="At resellers" value={data.stats.atResellers} icon={Store} sub="On each reseller's Stock page" />
         </div>
