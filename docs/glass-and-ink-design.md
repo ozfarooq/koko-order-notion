@@ -238,10 +238,14 @@ export const brand = () => ({
 
 ### 6.4 Customers
 - **Dark tile, "Where customers are":**
-  - A dotted map of the client's country, with a glow on each city (`highlight-light` core fading to `primary`). Glow size follows the customer count.
-  - Next to it: a top-cities list with bars from `primary-soft` to `highlight-light`, and "N customers have no city on file".
-  - The map is an SVG: a simplified country outline, a point-in-polygon dot grid and a city→coordinates table.
-  - **For a client in another country, replace `OUTLINE` and `CITY_AT` in `CityMap.jsx`.** A country-level outline of ~50 points is enough.
+  - A **dotted 3D globe** (`cobe@0.6.5`, ~10 KB, WebGL, lazy-loaded on this page only) with a marker on each city that has customers. Marker size follows the customer count.
+  - Globe colours come from the brand tokens as 0–1 RGB: `baseColor` ink lifted a little (so the land dots show), `markerColor` highlight-light, `glowColor` primary.
+  - It turns slowly by itself, except with reduce motion. You can drag it (sideways turns, up and down tilts), zoom with + and −, and a locate button turns it back to the client's home country.
+  - `touch-action: pan-y` lets phones still scroll the page.
+  - The subtitle reads "N customers in M countries". Next to the globe: a top-cities list with bars from `primary-soft` to `highlight-light`, and "N customers have no city on file".
+  - Places live in `places.js`: city → [lat, lng], with the country's centre as the fallback.
+  - **For each client, set `HOME` to their country and add their cities.** The CSP must allow `img-src data:` (the globe's land map is an embedded image).
+  - No "visitors right now" (Shopify shows that from its storefront tracking; a CRM has no such data).
 - **Panel, "New customers":**
   - Bars for the last 12 months, by month of first order, with a `primary-soft → primary` gradient.
   - Underneath: "Came back for another order: N of M · %".
@@ -294,7 +298,7 @@ export const brand = () => ({
 | `src/pages/Dashboard.jsx` | Greeting + to-dos, Metric tiles with sparklines, dark sales chart, status ring, aging bar |
 | `src/pages/Login.jsx` | Glass form card, dark modules tile, glass caption |
 | `src/pages/catalogue/Catalogue.jsx` | Insights (dark units chart, selling now), product card stats and badges |
-| `src/pages/customers/Customers.jsx`, `CityMap.jsx` (new) | Insights (dark map tile, new customers), Pakistan map |
+| `src/pages/customers/Customers.jsx`, `GlobeMap.jsx`, `places.js` (new) | Insights (dark globe tile, new customers); `cobe` added to package.json |
 | `src/pages/finance/Overview.jsx` | Trend (dark), Where the money goes, dark Bank and cash |
 | `src/pages/courier/CourierOverview.jsx`, `resellers/ResellerDashboard.jsx`, `inventory/Inventory.jsx` | One `StatCard dark` each |
 | `src/pages/Orders.jsx`, `resellers/Statements.jsx` | Hand-made boxes → `.card` |

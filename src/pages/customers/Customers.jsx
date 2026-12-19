@@ -4,7 +4,7 @@ import { motion } from 'framer-motion'
 import { Contact, Search, Users, Wallet, Repeat, TrendingUp, MapPin } from 'lucide-react'
 import { ResponsiveContainer, BarChart, Bar, XAxis, Tooltip } from 'recharts'
 import { getCustomers, getCustomerInsights } from '../../data/storage'
-import CityMap from './CityMap'
+import GlobeMap from './GlobeMap'
 import { PageHeader, StatCard, SkeletonCards, SkeletonRows, EmptyState, ErrorBanner, Segmented, money, fmtDate } from '../../ui/kit'
 import { listParent, listItem } from '../../ui/motion'
 
@@ -31,11 +31,11 @@ function Insights({ d }) {
     <motion.div variants={listParent} initial="hidden" animate="show" className="grid gap-4 lg:grid-cols-3">
       <motion.section variants={listItem} className="tile-ink p-4 sm:p-5 lg:col-span-2">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <div><h2 className="font-display text-[17px] font-semibold">Where Customers Are</h2><p className="muted-ink text-xs">By delivery city · {d.buyers} customers who have ordered</p></div>
-          <p className="muted-ink flex items-center gap-1.5 text-[11px]"><span className="h-2 w-2 rounded-full bg-gold-300 shadow-[0_0_8px_#DDC79C]" />More customers, brighter glow</p>
+          <div><h2 className="font-display text-[17px] font-semibold">Where Customers Are</h2><p className="muted-ink text-xs">{d.buyers} customers in {new Set(d.cities.map((c) => c.country)).size} countries · drag to turn the globe</p></div>
+          <p className="muted-ink flex items-center gap-1.5 text-[11px]"><span className="h-2 w-2 rounded-full bg-gold-300 shadow-[0_0_8px_#DDC79C]" />Bigger glow, more customers</p>
         </div>
         <div className="mt-2 grid gap-4 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-          <div className="aspect-[1.1] max-h-80 w-full"><CityMap cities={d.cities} /></div>
+          <GlobeMap cities={d.cities} />
           <div className="flex flex-col justify-center">
             <p className="muted-ink mb-2 text-[10.5px] font-semibold uppercase tracking-[0.18em]">Top cities</p>
             <ul className="space-y-2.5">
