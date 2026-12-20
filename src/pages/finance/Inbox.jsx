@@ -203,7 +203,7 @@ function Review({ id, refData, vision, onClose, onChanged }) {
     catch (err) { toast.error(err.message); getIntakeItem(id).then(take).catch(() => {}) } finally { setBusy(false) }
   }
   const open = item && ['New', 'Ready', 'Needs attention', 'Parked', 'Duplicate'].includes(item.status)
-  const canPost = ['owner_funding', 'director_payment', 'staff_payment', 'expense', 'customer_receipt'].includes(kind)
+  const canPost = ['owner_funding', 'director_payment', 'staff_payment', 'expense', 'customer_receipt', 'custom_income'].includes(kind)
 
   return (
     <Modal open onClose={onClose} size="xl" title={item ? (item.kind ? INTAKE_KINDS[item.kind] : 'Not read yet') : 'Inbox item'}
@@ -244,6 +244,7 @@ function Review({ id, refData, vision, onClose, onChanged }) {
                 <fieldset disabled={!open} className="space-y-4">
                   {kind === 'owner_funding' && <Funding p={p} set={setP} />}
                   {kind === 'director_payment' && <ForDirector p={p} set={setP} />}
+                  {kind === 'custom_income' && <CustomIncome p={p} set={setP} />}
                   {kind === 'expense' && <ExpenseFields p={p} set={setP} refData={refData} />}
                   {kind === 'staff_payment' && <StaffPaymentFields p={p} set={setP} refData={refData} />}
                   {kind === 'customer_receipt' && <CustomerPaymentFields p={p} set={setP} onLookUp={(np) => act(() => saveIntakeItem(id, { kind, proposal: np }))} />}
@@ -285,6 +286,19 @@ function ForDirector({ p, set }) {
       <Field label="Paid to"><input className="input" value={p.payee || ''} onChange={(e) => set({ ...p, payee: e.target.value })} /></Field>
       <Field label="What for"><input className="input" value={p.description || ''} onChange={(e) => set({ ...p, description: e.target.value })} /></Field>
       <p className="text-xs text-muted sm:col-span-2">Not a Koko cost: it goes to the director's current account (Dr {p.director === 'omer' ? '2400 Omer' : '2410 Usman'}, Cr bank) and is cleared when he pays Koko back.</p>
+    </Common>
+  )
+}
+
+// Money for custom stitching done without an order in the CRM (walk-in custom work): straight to custom tailoring income
+function CustomIncome({ p, set }) {
+  return (
+    <Common p={p} set={set}>
+      <Field label="From"><input className="input" value={p.fromName || ''} onChange={(e) => set({ ...p, fromName: e.target.value })} placeholder="The customer, or who collected it" /></Field>
+      <Field label="Paid in by"><select className="input" value={p.via || ''} onChange={(e) => set({ ...p, via: e.target.value })}><option value="">The customer / staff</option><option value="omer">Omer</option><option value="usman">Usman</option></select></Field>
+      <Field label="Into"><select className="input" value={p.into || 'bank'} onChange={(e) => set({ ...p, into: e.target.value })}><option value="bank">Bank Alfalah</option><option value="cash">Studio petty cash</option></select></Field>
+      <Field label="What for"><input className="input" value={p.description || ''} onChange={(e) => set({ ...p, description: e.target.value })} placeholder="e.g. 2 custom stitchings, Sumbal (Sialkot)" /></Field>
+      <p className="text-xs text-muted sm:col-span-2">Custom work with no order in the CRM. Books Dr {p.into === 'cash' ? 'studio cash' : 'Bank Alfalah'}, Cr 4300 Custom tailoring income. If there is an order, choose "Customer payment on an order" instead.</p>
     </Common>
   )
 }

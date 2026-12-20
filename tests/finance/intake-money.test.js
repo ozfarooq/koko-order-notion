@@ -244,3 +244,21 @@ test('the account holder is someone else but the note names the staff member ("M
     assert.equal(read.proposal.parts[0].kind, 'advance')
   } finally { await pay.updateStaff(s.id, { isActive: false }) }
 })
+
+test('custom stitching with no order: income 4300 on approval, even passed on by a director; a JazzCash "transferred to bank" fee is not taken off', async () => {
+  const viaTailor = await inboxFile(transfer({ source: 'JazzCash', reference: `C${RUN}1`, date: TODAY, amount: 72500, fee: 82.77, from_name: `REHAN SALEEM ${RUN}`, to_name: 'Koko Atelier',
+    note_lines: [line('7 Custom Order stitching + embroidery', 72500)] }))
+  const r = await intake.readItem(viaTailor.id)
+  assert.equal(r.kind, 'custom_income'); assert.equal(r.proposal.amount, '72500.00', 'the fee was on top')
+  const posted = await intake.approveItem(viaTailor.id, {}, owner)
+  const lines = await entryLines(posted.entryId)
+  assert.ok(lines.some(([a, d]) => a === acct.bank_baf.id && d === '72500.00'))
+  assert.ok(lines.some(([a, , c]) => a === acct.income_custom.id && c === '72500.00'))
+  // Usman passing on a customer's custom stitching money is income, not his funds
+  const viaUsman = await inboxFile(transfer({ reference: `C${RUN}2`, date: TODAY, amount: 6000, from_name: 'USMAN AHMED', to_name: 'KOKO ATELIER', note_lines: [line('RM 2 custom Stitching Sumbal Sialkot', 6000)] }))
+  const r2 = await intake.readItem(viaUsman.id)
+  assert.equal(r2.kind, 'custom_income'); assert.equal(r2.proposal.via, 'usman')
+  // With an order number it is still a payment on that order
+  const withOrder = await inboxFile(transfer({ reference: `C${RUN}3`, date: TODAY, amount: 1000, from_name: 'SOMEONE', to_name: 'KOKO ATELIER', note_lines: [line('custom order SO-999999', 1000)] }))
+  assert.equal((await intake.readItem(withOrder.id)).kind, 'customer_receipt')
+})
