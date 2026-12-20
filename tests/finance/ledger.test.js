@@ -169,3 +169,12 @@ test('files: stored once by content, read back byte for byte', async () => {
   assert.equal((await files.getFile(a.id)).data, png)
   await fails(files.saveFile({ name: 'x.exe', mime: 'application/x-msdownload', data: 'AAAA' }, owner), /Attach a photo/)
 })
+
+test('a draft with a receipt attached can be deleted; the file stays', async () => {
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+  const f = await files.saveFile({ name: 'draft-receipt.png', mime: 'image/png', data: png }, owner)
+  const d = await ledger.createEntry({ date: new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' }), memo: 'TEST draft with a file', lines: pair('25'), post: false, fileIds: [f.id] }, owner)
+  await ledger.deleteDraft(d.id)
+  assert.equal((await sql`SELECT count(*)::int AS n FROM fin_entries WHERE id = ${d.id}`)[0].n, 0)
+  assert.equal((await files.getFile(f.id)).data, png)
+})
