@@ -113,7 +113,7 @@ export const reopenIntakeItem = (id) => post(`/finance/intake/${id}/reopen`)
 export const approveReadyIntake = () => post('/finance/intake/approve-ready')
 export const getIntakeLabels = () => api('/finance/intake-labels')
 export const saveIntakeLabel = (id, b) => (id ? patch(`/finance/intake-labels/${id}`, b) : post('/finance/intake-labels', b))
-export const INTAKE_KINDS = { staff_payment: 'Staff payment', expense: 'Expense / supplier', owner_funding: 'Funds added by a director', customer_receipt: 'Customer payment on an order', reseller_payment: 'Reseller payment (record on the reseller page)', other: 'Not sure yet' }
+export const INTAKE_KINDS = { staff_payment: 'Staff payment', expense: 'Expense / supplier', owner_funding: 'Funds added by a director', director_payment: 'Paid for a director (not a Koko cost)', customer_receipt: 'Customer payment on an order', reseller_payment: 'Reseller payment (record on the reseller page)', other: 'Not sure yet' }
 
 // ── F3: sales, receipts, resellers ──
 export const getReceivables = () => api('/finance/receivables')

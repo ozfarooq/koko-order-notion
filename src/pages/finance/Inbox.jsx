@@ -8,6 +8,7 @@ import {
 } from '../../data/finance'
 import { PageHeader, Modal, Field, Segmented, SkeletonRows, EmptyState, ErrorBanner, fmtDate } from '../../ui/kit'
 import { FinBadge, fmtRs, formatRs, safePaisa, CategorySelect, askReason } from './shared'
+import { readItemOnDevice } from './deviceReader'
 import { canKeepFolder, savedFolder, pickFolder, forgetFolder, allowFolder, filesIn, filesFromInput, sortOut, sha256 } from '../../utils/folderScan'
 
 const GROUPS = [['review', 'To review'], ['posted', 'Posted'], ['parked', 'Parked'], ['closed', 'Rejected & duplicates']]
@@ -29,11 +30,12 @@ export default function Inbox() {
   useEffect(() => { setData(null); load() }, [load])
   useEffect(() => { Promise.all([getAccounts(), getStaff(), getSuppliers()]).then(([accounts, staff, suppliers]) => setRef({ accounts, staff, suppliers })).catch((e) => toast.error(e.message)) }, [])
 
+  const readOne = (it) => (data?.visionConfigured ? readIntakeItem(it.id) : readItemOnDevice(it))
   const readAll = async (items) => {
     let ok = 0
     for (const [n, it] of items.entries()) {
       setBusy(`Reading ${n + 1} of ${items.length}…`)
-      try { await readIntakeItem(it.id); ok++ } catch (err) { toast.error(`${it.fileName}: ${err.message}`) }
+      try { await readOne(it); ok++ } catch (err) { toast.error(`${it.fileName}: ${err.message}`) }
     }
     setBusy(''); if (ok) toast.success(`Read ${ok} file${ok === 1 ? '' : 's'}`); load()
   }
@@ -47,7 +49,7 @@ export default function Inbox() {
       if (fresh.length) toast.success(`${fresh.length} added to the inbox`)
       if (again) toast.info(`${again} already in the inbox (the same file was added before)`)
       setGroup('review')
-      if (data?.visionConfigured) await readAll(fresh.filter((i) => i.status === 'New')); else load()
+      await readAll(fresh.filter((i) => i.status === 'New'))
     } catch (err) { toast.error(err.message) } finally { setBusy('') }
   }
   // ── A folder of receipts: only files not seen before are sent, then each is read ──
@@ -66,7 +68,7 @@ export default function Inbox() {
       for (let i = 0; i < readable.length; i += 1000) for (const h of (await knownIntakeHashes(readable.slice(i, i + 1000).map((x) => x.hash))).known) known.add(h)
       const todo = readable.filter((x) => !known.has(x.hash))
       st.skipped = readable.length - todo.length
-      Object.assign(st, { stage: data?.visionConfigured ? 'Adding and reading' : 'Adding', done: 0, total: todo.length }); show()
+      Object.assign(st, { stage: 'Adding and reading', done: 0, total: todo.length }); show()
       let next = 0
       const worker = async () => {
         while (next < todo.length) {
@@ -75,7 +77,7 @@ export default function Inbox() {
             const [fileId] = await uploadFiles([x.file], 'Inbox')
             const { items } = await addToIntake([{ fileId, sourceHash: x.hash, sourcePath: x.path }])
             const it = items.find((i) => !i.alreadyIn)
-            if (it) { st.added++; if (data?.visionConfigured) await readIntakeItem(it.id).catch(() => {}) } else st.skipped++
+            if (it) { st.added++; await readOne(it).catch(() => {}) } else st.skipped++
           } catch { st.failed++ }
           st.done++; show()
         }
@@ -111,8 +113,8 @@ export default function Inbox() {
     <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6 lg:p-8">
       <PageHeader eyebrow="Finance" title="Inbox" icon={InboxIcon} subtitle="Drop in receipts, bills and bank screenshots. Each is read, checked against the books and posted once you approve it." />
       {data && !data.visionConfigured && (
-        <p className="flex gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"><AlertTriangle size={16} className="mt-0.5 shrink-0" />
-          Automatic reading is off until the Claude API key (ANTHROPIC_API_KEY) is added to the server. Until then, open each file and type the details in.</p>
+        <p className="flex gap-2 rounded-xl bg-subtle p-3 text-sm text-muted"><ScanText size={16} className="mt-0.5 shrink-0 text-accent" />
+          <span>Pictures are read on this computer; nothing is sent to an outside service. Bank and wallet screenshots get their amount, date, reference and names filled in. A sticker note doesn't read reliably, so type it on the item (e.g. "Week 1 Tailor Salary Advance 2500") before approving. The first read takes a few seconds while the reader loads.</span></p>
       )}
       <div className="flex flex-wrap items-center gap-2">
         {canKeepFolder()
@@ -126,7 +128,7 @@ export default function Inbox() {
           <Upload size={15} />Add files
           <input type="file" multiple accept="image/*,application/pdf" className="sr-only" onChange={(e) => { add([...e.target.files]); e.target.value = '' }} />
         </label>
-        {data?.visionConfigured && group === 'review' && newOnes.length > 0 && <button className="btn-secondary" disabled={!!busy} onClick={() => readAll(newOnes)}><ScanText size={15} />Read {newOnes.length} new</button>}
+        {group === 'review' && newOnes.length > 0 && <button className="btn-secondary" disabled={!!busy} onClick={() => readAll(newOnes)}><ScanText size={15} />Read {newOnes.length} new</button>}
         {c.bulk > 0 && <button className="btn-secondary" disabled={!!busy} onClick={approveSure} title="Ready items read with 85% confidence or more"><CheckCheck size={15} />Approve {c.bulk} sure one{c.bulk === 1 ? '' : 's'}</button>}
         {busy && <span className="text-sm text-muted">{busy}</span>}
       </div>
@@ -201,11 +203,11 @@ function Review({ id, refData, vision, onClose, onChanged }) {
     catch (err) { toast.error(err.message); getIntakeItem(id).then(take).catch(() => {}) } finally { setBusy(false) }
   }
   const open = item && ['New', 'Ready', 'Needs attention', 'Parked', 'Duplicate'].includes(item.status)
-  const canPost = ['owner_funding', 'staff_payment', 'expense', 'customer_receipt'].includes(kind)
+  const canPost = ['owner_funding', 'director_payment', 'staff_payment', 'expense', 'customer_receipt'].includes(kind)
 
   return (
     <Modal open onClose={onClose} size="xl" title={item ? (item.kind ? INTAKE_KINDS[item.kind] : 'Not read yet') : 'Inbox item'}
-      subtitle={item ? `${item.sourcePath || item.fileName}${item.readBy ? ` · ${item.readBy === 'hand' ? 'typed in' : 'read automatically'}` : ''}` : ''}
+      subtitle={item ? `${item.sourcePath || item.fileName}${item.readBy ? ` · ${({ hand: 'typed in', device: 'read on this device' })[item.readBy] || 'read automatically'}` : ''}` : ''}
       footer={item && open && <>
         <button className="btn-secondary text-rose-700" disabled={busy} onClick={async () => { const r = await askReason('Reject this file? Nothing is posted.'); if (r) act(() => rejectIntakeItem(id, r), 'Rejected', true) }}><Ban size={15} />Reject</button>
         {item.status !== 'Parked' && <button className="btn-secondary" disabled={busy} onClick={() => act(() => parkIntakeItem(id, ''), 'Parked', true)}><PauseCircle size={15} />Park</button>}
@@ -228,12 +230,12 @@ function Review({ id, refData, vision, onClose, onChanged }) {
             {item.issues.length > 0 && <ul className="space-y-1 rounded-xl bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">{item.issues.map((x) => <li key={x} className="flex gap-1.5"><AlertTriangle size={12} className="mt-0.5 shrink-0" />{x}</li>)}</ul>}
             {open && (
               <div className="flex flex-wrap gap-2">
-                {vision && <button className="btn-secondary text-xs" disabled={busy} onClick={() => act(() => readIntakeItem(id), 'Read')}><ScanText size={13} />{item.readBy ? 'Read again' : 'Read it'}</button>}
+                <button className="btn-secondary text-xs" disabled={busy} onClick={() => act(() => (vision ? readIntakeItem(id) : readItemOnDevice(item)), 'Read')}><ScanText size={13} />{item.readBy ? 'Read again' : 'Read it'}</button>
                 <button className="btn-secondary text-xs" disabled={busy} onClick={() => setTyping(!typing)}><Keyboard size={13} />{typing ? 'Cancel typing' : 'Type the details in'}</button>
               </div>
             )}
             {typing ? <TypeIn item={item} busy={busy} onSave={(ex) => act(() => saveIntakeItem(id, { extracted: ex }), 'Classified')} />
-              : item.status === 'New' && !item.kind ? <p className="text-muted">{vision ? 'Read it, or type the details in.' : 'Type the details in from the picture.'}</p>
+              : item.status === 'New' && !item.kind ? <p className="text-muted">Read it, or type the details in.</p>
               : <>
                 <Field label="What is it?">
                   <select className="input" disabled={!open} value={kind} onChange={(e) => setKind(e.target.value)}>
@@ -241,6 +243,7 @@ function Review({ id, refData, vision, onClose, onChanged }) {
                 </Field>
                 <fieldset disabled={!open} className="space-y-4">
                   {kind === 'owner_funding' && <Funding p={p} set={setP} />}
+                  {kind === 'director_payment' && <ForDirector p={p} set={setP} />}
                   {kind === 'expense' && <ExpenseFields p={p} set={setP} refData={refData} />}
                   {kind === 'staff_payment' && <StaffPaymentFields p={p} set={setP} refData={refData} />}
                   {kind === 'customer_receipt' && <CustomerPaymentFields p={p} set={setP} onLookUp={(np) => act(() => saveIntakeItem(id, { kind, proposal: np }))} />}
@@ -269,6 +272,19 @@ function Funding({ p, set }) {
     <Common p={p} set={set}>
       <Field label="Added by"><select className="input" value={p.director || ''} onChange={(e) => set({ ...p, director: e.target.value })}><option value="">Choose…</option><option value="omer">Omer</option><option value="usman">Usman</option></select></Field>
       <Field label="Into"><select className="input" value={p.into || 'bank'} onChange={(e) => set({ ...p, into: e.target.value })}><option value="bank">Bank Alfalah</option><option value="cash">Studio petty cash</option></select></Field>
+    </Common>
+  )
+}
+
+// Koko paid someone for a director's own account: it goes to the director's current account and cancels when he pays it back
+function ForDirector({ p, set }) {
+  return (
+    <Common p={p} set={set}>
+      <Field label="For"><select className="input" value={p.director || ''} onChange={(e) => set({ ...p, director: e.target.value })}><option value="">Choose…</option><option value="usman">Usman</option><option value="omer">Omer</option></select></Field>
+      <Field label="Paid from"><select className="input" value={p.paidFrom || 'bank'} onChange={(e) => set({ ...p, paidFrom: e.target.value })}><option value="bank">Bank Alfalah</option><option value="cash">Studio petty cash</option></select></Field>
+      <Field label="Paid to"><input className="input" value={p.payee || ''} onChange={(e) => set({ ...p, payee: e.target.value })} /></Field>
+      <Field label="What for"><input className="input" value={p.description || ''} onChange={(e) => set({ ...p, description: e.target.value })} /></Field>
+      <p className="text-xs text-muted sm:col-span-2">Not a Koko cost: it goes to the director's current account (Dr {p.director === 'omer' ? '2400 Omer' : '2410 Usman'}, Cr bank) and is cleared when he pays Koko back.</p>
     </Common>
   )
 }

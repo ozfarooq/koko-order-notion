@@ -198,3 +198,49 @@ test('a Collage transfer waits for the reseller page', async () => {
   await fails(intake.approveItem(item.id, {}, owner), /reseller/i)
   assert.equal(toPaisa(read.amount), 9000000)
 })
+
+test('a picture read on this device: the fields from its text are kept as "device" with the reader\'s confidence; typing the note then classifies it', async () => {
+  const { parseReceiptText } = await import('../../lib/finance/receiptText.js')
+  const text = `Transaction successful!\nRef # D${RUN}77\n02-Sep-${YEAR} 01:35:59 AM\nPKR 2,500\nFrom KOKO ATELIER\nkkk 123\nTo REHAN SALEEM ${RUN}\nPurpose of transfer Others\nTransaction type InterBank`
+  const extracted = parseReceiptText(text, { ocrConfidence: 0.7 })
+  const item = await inboxFile(null)
+  const read = await intake.saveItem(item.id, { extracted, readBy: 'device' })
+  assert.equal(read.readBy, 'device')
+  assert.equal(read.extracted.amount, 2500); assert.equal(read.extracted.reference, `D${RUN}77`); assert.equal(read.extracted.date, `${YEAR}-09-02`)
+  assert.ok(read.confidence < 1, 'a device reading is never treated as sure as typing')
+  // The sticker note didn't read: typed in, the same fields now classify as a staff payment
+  const typed = await intake.saveItem(item.id, { extracted: { ...extracted, note_lines: [line(`Sep ${YEAR} Week 1`), line('Tailor Salary Advance', 2500)] } })
+  assert.equal(typed.readBy, 'hand')
+  assert.equal(typed.kind, 'staff_payment')
+})
+
+test('paid from Koko for a director ("Usman expense" to the master): the director\'s account, not wages or a cost; his repayment clears it', async () => {
+  const out = await inboxFile(transfer({ reference: `U${RUN}1`, date: TODAY, amount: 5000, from_name: 'KOKO ATELIER', to_name: `REHAN SALEEM ${RUN}`,
+    note_lines: [line('Usman expense'), line('Personal stitching', 5000)] }))
+  const read = await intake.readItem(out.id)
+  assert.equal(read.kind, 'director_payment'); assert.equal(read.proposal.director, 'usman')
+  const posted = await intake.approveItem(out.id, {}, owner)
+  const lines = await entryLines(posted.entryId)
+  assert.ok(lines.some(([a, d]) => a === acct.director_usman.id && d === '5000.00'), 'Usman owes Koko')
+  assert.ok(lines.some(([a, , c]) => a === acct.bank_baf.id && c === '5000.00'))
+  assert.ok(!lines.some(([a]) => [acct.cogs_labour.id, acct.wages_payable.id].includes(a)), 'not wages')
+  // He pays it back: funds from Usman go to the same account, so the two cancel
+  const back = await inboxFile(transfer({ reference: `U${RUN}2`, date: TODAY, amount: 5000, from_name: 'USMAN AHMED', to_name: 'KOKO ATELIER' }))
+  const r2 = await intake.readItem(back.id)
+  assert.equal(r2.kind, 'owner_funding'); assert.equal(r2.proposal.director, 'usman')
+  // A payment to the director himself is not "for" him (he may be getting back money spent for Koko)
+  const toHim = await inboxFile(transfer({ reference: `U${RUN}3`, date: TODAY, amount: 7400, from_name: 'KOKO ATELIER', to_name: 'USMAN AHMED (ASAAN AC)', note_lines: [line('C12 Fabric', 7400)] }))
+  assert.notEqual((await intake.readItem(toHim.id)).kind, 'director_payment')
+})
+
+test('the account holder is someone else but the note names the staff member ("Master" -> the master): paid to that staff member', async () => {
+  const word = `Karigar${RUN}`
+  const s = await pay.createStaff({ name: `${word} Test`, roleTitle: 'cutting master', payType: 'weekly_salary', isProduction: true, weeklySalary: '15000', salaryFrom: `${YEAR - 1}-01-01` })
+  try {
+    const item = await inboxFile(transfer({ reference: `M${RUN}1`, date: TODAY, amount: 3000, from_name: 'KOKO ATELIER', to_name: 'SOMEONE ELSE ENTIRELY',
+      note_lines: [line(`${word} Salary Advance`, 3000)] }))
+    const read = await intake.readItem(item.id)
+    assert.equal(read.kind, 'staff_payment'); assert.equal(read.proposal.staffId, s.id)
+    assert.equal(read.proposal.parts[0].kind, 'advance')
+  } finally { await pay.updateStaff(s.id, { isActive: false }) }
+})

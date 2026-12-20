@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "api": "node server.js",
+    "predev": "node scripts/copy-tesseract.js",
     "dev": "concurrently \"npm run api\" \"vite\"",
+    "prebuild": "node scripts/copy-tesseract.js",
     "build": "vite build",
     "preview": "vite preview",
     "test:finance": "node --env-file=.env --test --test-concurrency=1 tests/finance/*.test.js",
@@ -16,6 +18,7 @@
     "@mdx-js/mdx": "3.1.0",
     "@neondatabase/serverless": "^1.2.0",
     "@notionhq/client": "^2.3.0",
+    "@tesseract.js-data/eng": "1.0.0",
     "@vercel/blob": "^1.1.1",
     "cmdk": "1.0.4",
     "cobe": "0.6.5",
@@ -34,6 +37,7 @@
     "recharts": "^2.13.3",
     "remark-gfm": "4.0.0",
     "sonner": "1.7.0",
+    "tesseract.js": "5.1.1",
     "xlsx": "^0.18.5"
   },
   "devDependencies": {

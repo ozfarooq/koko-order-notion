@@ -3,3 +3,6 @@ dist/
 .env
 .DS_Store
 *.local
+
+# Tesseract files, copied from node_modules by scripts/copy-tesseract.js
+public/tesseract/
