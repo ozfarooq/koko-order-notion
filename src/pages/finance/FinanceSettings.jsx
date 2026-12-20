@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Settings2, Plus, Lock, Unlock, CalendarPlus, Search, Download, Upload, Paperclip, CheckCircle2, AlertTriangle, Send } from 'lucide-react'
+import { Settings2, Plus, Lock, Unlock, CalendarPlus, Search, Download, Upload, Paperclip, CheckCircle2, AlertTriangle, Send, HardDrive } from 'lucide-react'
 import {
   getAccounts, createAccount, updateAccount, getPeriods, setPeriodStatus, addFiscalYear, getFinanceSettings, updateFinanceSettings,
-  getOpening, postOpening, uploadFinanceFile, readFile, TYPE_LABELS, getTaxSettings, updateTaxProfile, switchTax, getTaxRates, addTaxRate, deleteTaxRate, getTaxCodes,
+  getOpening, postOpening, uploadFinanceFile, readFile, getFileStorage, moveFilesToBlob, TYPE_LABELS, getTaxSettings, updateTaxProfile, switchTax, getTaxRates, addTaxRate, deleteTaxRate, getTaxCodes,
 } from '../../data/finance'
 import { PageHeader, Segmented, Modal, Field, SkeletonRows, ErrorBanner, fmtDate } from '../../ui/kit'
 import { FinBadge, balanceOf, formatRs, safePaisa, fmtRs } from './shared'
@@ -389,6 +389,31 @@ function TaxTab() {
   )
 }
 
+// Where receipts and statements are kept; files saved before Blob was connected can be moved across (owner only)
+function FileStorage() {
+  const [s, setS] = useState(null)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { getFileStorage().then(setS).catch(() => setS(false)) }, [])
+  if (!s) return null
+  const move = async () => {
+    setBusy(true)
+    try {
+      let r = s, moved = 0
+      while (r.inDatabase > 0) { r = await moveFilesToBlob(); moved += r.moved; setS(r); if (!r.moved) break }
+      toast.success(`${moved} file${moved === 1 ? '' : 's'} moved to Blob`)
+    } catch (err) { toast.error(err.message) } finally { setBusy(false) }
+  }
+  return (
+    <section className="card space-y-3 p-5">
+      <h2 className="flex items-center gap-2 font-display text-[17px] font-semibold text-ink"><HardDrive size={17} className="text-accent" />File storage</h2>
+      <p className="text-sm text-muted">{s.blob ? 'New receipts, bills and statements are kept in Vercel Blob (private), read back only through the app.' : 'Files are kept in the database. Connect a Vercel Blob store to the project to keep them there instead.'}</p>
+      {s.blob && (s.inDatabase > 0
+        ? <div className="flex flex-wrap items-center gap-3"><p className="text-sm text-ink">{s.inDatabase} file{s.inDatabase === 1 ? ' is' : 's are'} still in the database.</p><button className="btn-primary" disabled={busy} onClick={move}><Upload size={15} />{busy ? 'Moving…' : `Move ${s.inDatabase} to Blob`}</button></div>
+        : <p className="flex items-center gap-1.5 text-sm text-emerald-700 dark:text-emerald-400"><CheckCircle2 size={15} />Every file is in Blob.</p>)}
+    </section>
+  )
+}
+
 export default function FinanceSettings() {
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') || 'accounts'
@@ -403,7 +428,7 @@ export default function FinanceSettings() {
       {tab === 'accounts' && <AccountsTab />}
       {tab === 'periods' && <PeriodsTab />}
       {tab === 'opening' && <OpeningTab />}
-      {tab === 'settings' && <SettingsTab />}
+      {tab === 'settings' && <><SettingsTab /><FileStorage /></>}
       {tab === 'tax' && <TaxTab />}
     </div>
   )

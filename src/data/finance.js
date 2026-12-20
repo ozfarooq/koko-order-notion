@@ -27,6 +27,8 @@ export const attachEntryFile = (id, f) => api(`/finance/entries/${id}/files`, { 
 
 export const uploadFinanceFile = (f) => api('/finance/files', { method: 'POST', ...body(f) })
 export const getFinanceFile = (id) => api(`/finance/files/${id}`)
+export const getFileStorage = () => api('/finance/files/storage')
+export const moveFilesToBlob = () => post('/finance/files/move-to-blob')
 export const getOpening = () => api('/finance/opening')
 export const postOpening = (b) => api('/finance/opening', { method: 'POST', ...body(b) })
 

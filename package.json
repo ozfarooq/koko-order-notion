@@ -19,7 +19,7 @@
     "@neondatabase/serverless": "^1.2.0",
     "@notionhq/client": "^2.3.0",
     "@tesseract.js-data/eng": "1.0.0",
-    "@vercel/blob": "^1.1.1",
+    "@vercel/blob": "2.9.0",
     "cmdk": "1.0.4",
     "cobe": "0.6.5",
     "concurrently": "^9.2.1",
