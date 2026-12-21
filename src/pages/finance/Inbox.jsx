@@ -108,13 +108,15 @@ export default function Inbox() {
   }
   const c = data?.counts || {}
   const newOnes = (data?.items || []).filter((i) => i.status === 'New')
+  // Items read on this device before the reader improved can be read again in one go (what was typed in by hand is kept)
+  const againOnes = !data?.visionConfigured ? (data?.items || []).filter((i) => i.readBy === 'device' && i.status !== 'New') : []
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6 lg:p-8">
       <PageHeader eyebrow="Finance" title="Inbox" icon={InboxIcon} subtitle="Drop in receipts, bills and bank screenshots. Each is read, checked against the books and posted once you approve it." />
       {data && !data.visionConfigured && (
         <p className="flex gap-2 rounded-xl bg-subtle p-3 text-sm text-muted"><ScanText size={16} className="mt-0.5 shrink-0 text-accent" />
-          <span>Pictures are read on this computer; nothing is sent to an outside service. Bank and wallet screenshots get their amount, date, reference and names filled in. A sticker note doesn't read reliably, so type it on the item (e.g. "Week 1 Tailor Salary Advance 2500") before approving. The first read takes a few seconds while the reader loads.</span></p>
+          <span>Pictures are read on this computer; nothing is sent to an outside service. The amount, date, reference and names come from the screenshot, and the coloured sticker notes are read too ("Week 2 Tailor Salary 13000", the weekly studio list). Check each item against its picture; a sticker that didn't read can be typed in. The first read takes a few seconds while the reader loads.</span></p>
       )}
       <div className="flex flex-wrap items-center gap-2">
         {canKeepFolder()
@@ -129,6 +131,7 @@ export default function Inbox() {
           <input type="file" multiple accept="image/*,application/pdf" className="sr-only" onChange={(e) => { add([...e.target.files]); e.target.value = '' }} />
         </label>
         {group === 'review' && newOnes.length > 0 && <button className="btn-secondary" disabled={!!busy} onClick={() => readAll(newOnes)}><ScanText size={15} />Read {newOnes.length} new</button>}
+        {group === 'review' && againOnes.length > 0 && <button className="btn-secondary" disabled={!!busy} onClick={() => readAll(againOnes)} title="Reads these pictures again, stickers included; items typed in by hand are left as they are"><RefreshCw size={15} />Read {againOnes.length} again</button>}
         {c.bulk > 0 && <button className="btn-secondary" disabled={!!busy} onClick={approveSure} title="Ready items read with 85% confidence or more"><CheckCheck size={15} />Approve {c.bulk} sure one{c.bulk === 1 ? '' : 's'}</button>}
         {busy && <span className="text-sm text-muted">{busy}</span>}
       </div>
@@ -317,7 +320,10 @@ function CustomerPaymentFields({ p, set, onLookUp }) {
         </Field>
         <Field label="Paid in by"><select className="input" value={p.via || ''} onChange={(e) => set({ ...p, via: e.target.value })}>
           <option value="">The customer</option><option value="omer">Omer, for the customer</option><option value="usman">Usman, for the customer</option></select></Field>
+        <Field label="Of which custom stitching" hint="Work with no order; the rest goes on the order">
+          <input inputMode="decimal" className="input" value={p.customAmount || ''} placeholder="0" onChange={(e) => set({ ...p, customAmount: e.target.value })} /></Field>
       </Common>
+      {Number(p.customAmount) > 0 && <p className="text-xs text-muted">{fmtRs(Number(p.amount || 0) - Number(p.customAmount))} on the order · {fmtRs(p.customAmount)} to 4300 Custom tailoring income{p.customDescription ? ` (${p.customDescription})` : ''}</p>}
       {p.orderId && <p className="rounded-xl bg-subtle px-3 py-2 text-ink">{p.orderNumber} · {p.customer} <span className="text-muted">· balance due {fmtRs(p.balance || 0)}</span></p>}
       {p.attachInfo && <p className="flex gap-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"><Paperclip size={13} className="mt-0.5 shrink-0" />{p.attachInfo}</p>}
       {!p.orderId && p.candidates?.length > 0 && (
@@ -369,6 +375,12 @@ function StaffPaymentFields({ p, set, refData }) {
                 <option value="salary">Salary</option><option value="claim">Studio claim</option><option value="advance">Advance</option></select>
               <input inputMode="decimal" className="input w-32 py-1.5 text-right" value={x.amount} onChange={(e) => setPart(i, { amount: e.target.value })} />
               {x.kind === 'salary' && (
+                <select className="input w-40 py-1.5" title="Whose salary: someone else's wage sent through this account becomes their own payment" value={x.staffId || ''}
+                  onChange={(e) => { const s = refData.staff.find((y) => String(y.id) === e.target.value); setPart(i, { staffId: s ? s.id : undefined, staffName: s?.name, payrollLineId: null }) }}>
+                  <option value="">For {p.staffName || 'them'}</option>
+                  {refData.staff.filter((s) => s.isActive && String(s.id) !== String(p.staffId)).map((s) => <option key={s.id} value={s.id}>For {s.name}</option>)}
+                </select>)}
+              {x.kind === 'salary' && !x.staffId && (
                 <select className="input min-w-[180px] flex-1 py-1.5" value={x.payrollLineId || ''} onChange={(e) => setPart(i, { payrollLineId: e.target.value ? Number(e.target.value) : null, direct: !e.target.value && !!x.weekEnding })}>
                   <option value="">{x.direct ? `Week ending ${fmtDate(x.weekEnding)}, booked from this payment` : 'Not linked to a payroll week'}</option>
                   {x.payrollLineId && !owed?.weeks.some((w) => w.payrollLineId === x.payrollLineId) && <option value={x.payrollLineId}>Week ending {fmtDate(x.weekEnding)}</option>}

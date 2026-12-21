@@ -79,10 +79,13 @@ test('a salary with no payroll week books the wage from the transfer: salary + m
     note_lines: [line(`Sep ${YEAR}`), line('Week 1'), line('Tailor Salary', 15000), line('Market', 3810), line('Dubai Outfits Fabric Maroon', 13300), line('Final Payment', 32110)] }))
   const read = await intake.readItem(item.id)
   assert.equal(read.kind, 'staff_payment'); assert.deepEqual(read.issues, []); assert.equal(read.status, 'Ready')
-  const [salary, market, fabric] = read.proposal.parts
+  // the spend is one claim with a line per item
+  const [salary, claim] = read.proposal.parts
+  assert.equal(read.proposal.parts.length, 2)
   assert.equal(salary.kind, 'salary'); assert.equal(salary.direct, true); assert.equal(salary.weekEnding, week)
-  assert.equal(market.lines[0].accountId, acct.consumables.id)
-  assert.equal(fabric.kind, 'claim'); assert.equal(fabric.lines[0].accountId, acct.cogs_materials.id)
+  assert.equal(claim.kind, 'claim'); assert.equal(claim.amount, '17110.00')
+  assert.equal(claim.lines[0].accountId, acct.consumables.id)
+  assert.equal(claim.lines[1].accountId, acct.cogs_materials.id)
   const posted = await intake.approveItem(item.id, {}, owner)
   const lines = await entryLines(posted.entryId)
   assert.ok(lines.some(([a, d]) => a === acct.cogs_labour.id && d === '15000.00'), 'the wage is a production cost, not a payable')
@@ -100,7 +103,10 @@ test('a salary with no payroll week books the wage from the transfer: salary + m
 
 test('"Embroidery Salary 12500 1 Day Off" is salary less a day, not embroidery work; a wrong amount is flagged', async () => {
   const week = intake.weekFromNote(`Sep ${YEAR} Week 3`)
-  const item = await inboxFile(transfer({ reference: `T${RUN}B`, date: week, amount: 12500, from_name: 'KOKO ATELIER', to_name: `REHAN SALEEM ${RUN}`,
+  // the embroidery worker's own transfer ("Embroidery Salary" names his role)
+  const emb = await pay.createStaff({ name: `TEST Kamil ${RUN}`, roleTitle: 'embroidery', payType: 'weekly_salary', isProduction: true, weeklySalary: '15000', salaryFrom: `${YEAR - 1}-01-01` })
+  after(() => pay.updateStaff(emb.id, { isActive: false }))
+  const item = await inboxFile(transfer({ reference: `T${RUN}B`, date: week, amount: 12500, from_name: 'KOKO ATELIER', to_name: `TEST KAMIL ${RUN}`,
     note_lines: [line(`Sep ${YEAR}`), line('Week 3'), line('Embroidery Salary 1Day Off', 12500)] }))
   const read = await intake.readItem(item.id)
   const [salary] = read.proposal.parts
@@ -151,6 +157,38 @@ test('money in with the order number on the note: the sender\'s fee is taken off
   // the same slip again is a duplicate
   const dup = await inboxFile(transfer({ reference: ref, date: TODAY, amount: 13515.66, fee: 15.66, from_name: 'X', to_name: 'KOKO ATELIER', note_lines: [line(o.orderNumber)] }))
   assert.equal((await intake.readItem(dup.id)).status, 'Duplicate')
+})
+
+test("two people's wages on one transfer: each gets their own payment, the second under the reference with /2", async () => {
+  const other = await pay.createStaff({ name: `TEST Nadir ${RUN}`, roleTitle: 'embroidery', payType: 'weekly_salary', isProduction: true, weeklySalary: '13000', salaryFrom: `${YEAR - 1}-01-01` })
+  after(() => pay.updateStaff(other.id, { isActive: false }))
+  const week = intake.weekFromNote(`Oct ${YEAR} Week 1`)
+  const ref = `T${RUN}S`
+  const item = await inboxFile(transfer({ reference: ref, date: week, amount: 28000, from_name: 'KOKO ATELIER', to_name: `REHAN SALEEM ${RUN}`,
+    note_lines: [line(`Oct ${YEAR}`), line('Week 1'), line(`Nadir Salary`, 13000), line('Tailor Salary', 15000)] }))
+  const read = await intake.readItem(item.id)
+  assert.equal(read.proposal.staffId, staff.id)
+  assert.deepEqual(read.proposal.parts.map((x) => [x.amount, x.staffId || null]), [['13000.00', other.id], ['15000.00', null]])
+  const posted = await intake.approveItem(item.id, {}, owner)
+  const pays = await sql`SELECT staff_id, amount, reference FROM fin_staff_payments WHERE reference IN (${ref}, ${`${ref}/2`}) AND status = 'Posted' ORDER BY reference`
+  assert.deepEqual(pays.map((p) => [p.staff_id, p.amount, p.reference]), [[staff.id, '15000.00', ref], [other.id, '13000.00', `${ref}/2`]])
+  assert.equal(posted.status, 'Posted')
+})
+
+test('an order payment and custom stitching on one transfer: the order gets its part, the rest is custom tailoring income', async () => {
+  const o = await newOrder(`TEST Hira ${RUN}`, 4000)
+  const ref = `T${RUN}CS`
+  const item = await inboxFile(transfer({ reference: ref, date: TODAY, amount: 13000, from_name: 'OMER FAROOQ', to_name: 'KOKO ATELIER',
+    note_lines: [line(`Hira 2 custom order stitching`, 9000), line(`${o.orderNumber} Order Payment`, 4000)] }))
+  const read = await intake.readItem(item.id)
+  assert.equal(read.kind, 'customer_receipt'); assert.equal(read.proposal.customAmount, '9000.00'); assert.equal(read.status, 'Ready')
+  await intake.approveItem(item.id, {}, owner)
+  const [p] = await sql`SELECT amount FROM customer_payments WHERE order_id = ${o.id} AND reference = ${ref}`
+  assert.equal(p.amount, '4000.00')
+  const [e] = await sql`SELECT id FROM fin_entries WHERE source_type = 'intake' AND source_id = ${String(item.id)} AND status = 'Posted'`
+  const lines = await entryLines(e.id)
+  assert.ok(lines.some(([a, , c]) => a === acct.income_custom.id && c === '9000.00'))
+  assert.ok(lines.some(([a, d]) => a === acct.bank_baf.id && d === '9000.00'))
 })
 
 test('a director paying in for a customer: the order number wins over "funds added"; a payment already recorded just gets the receipt', async () => {
