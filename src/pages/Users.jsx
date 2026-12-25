@@ -3,7 +3,7 @@ import { Users as UsersIcon, UserPlus, RefreshCw, Pencil, X, Save } from 'lucide
 import { getUsers, addUser, updateUser, getResellers } from '../data/storage'
 import { useAuth } from '../auth/AuthContext'
 import { toast } from 'sonner'
-import { PageHeader } from '../ui/kit'
+import { PageHeader, Portal } from '../ui/kit'
 
 const ROLES = [
   { value: 'owner',    label: 'Owner',    help: 'Everything, including staff accounts and commission rates' },
@@ -46,8 +46,8 @@ function UserModal({ user, resellers, onClose, onSaved }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onMouseDown={onClose}>
-      <form className="card w-full max-w-lg p-6 space-y-4" onMouseDown={(e) => e.stopPropagation()} onSubmit={handleSubmit}>
+    <Portal><div className="fixed inset-0 z-50 flex justify-center overflow-y-auto overscroll-contain bg-black/40 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]" onMouseDown={onClose}>
+      <form className="card m-auto w-full max-w-lg p-6 space-y-4" onMouseDown={(e) => e.stopPropagation()} onSubmit={handleSubmit}>
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-ink">{isNew ? 'Add User' : `Edit ${user.name}`}</h2>
           <button type="button" className="flex h-8 w-8 items-center justify-center rounded-lg text-faint hover:bg-subtle2" onClick={onClose}><X size={16} /></button>
@@ -102,7 +102,7 @@ function UserModal({ user, resellers, onClose, onSaved }) {
           <button type="submit" className="btn-primary" disabled={saving}><Save size={14} />{saving ? 'Saving…' : 'Save'}</button>
         </div>
       </form>
-    </div>
+    </div></Portal>
   )
 }
 

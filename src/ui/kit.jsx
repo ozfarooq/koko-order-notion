@@ -1,5 +1,6 @@
 // Koko UI kit — small building blocks shared by every screen.
 import { useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { motion, AnimatePresence, animate, useInView } from 'framer-motion'
 import { X } from 'lucide-react'
 import { ease } from './motion'
@@ -126,6 +127,12 @@ export function ErrorBanner({ children, onRetry }) {
   )
 }
 
+// ── Portal ─────────────────────────────────────────────────────────────
+// Pop-ups render on <body>: inside <main> (its own layer) the phone tab bar was drawn over their buttons
+export function Portal({ children }) {
+  return typeof document === 'undefined' ? null : createPortal(children, document.body)
+}
+
 // ── Modal (centered on desktop, bottom sheet on phones) ────────────────
 export function Modal({ open, onClose, title, subtitle, children, footer, size = 'md' }) {
   useEffect(() => {
@@ -137,6 +144,7 @@ export function Modal({ open, onClose, title, subtitle, children, footer, size =
 
   const width = { sm: 'sm:max-w-md', md: 'sm:max-w-lg', lg: 'sm:max-w-3xl', xl: 'sm:max-w-5xl' }[size]
   return (
+    <Portal>
     <AnimatePresence>
       {open && (
         <motion.div
@@ -162,12 +170,13 @@ export function Modal({ open, onClose, title, subtitle, children, footer, size =
                 <button className="btn-icon" onClick={onClose} aria-label="Close"><X size={16} /></button>
               </div>
             )}
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
-            {footer && <div className="flex shrink-0 justify-end gap-2 border-t border-line px-5 py-3">{footer}</div>}
+            <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">{children}</div>
+            {footer && <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-line px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-3">{footer}</div>}
           </motion.div>
         </motion.div>
       )}
     </AnimatePresence>
+    </Portal>
   )
 }
 

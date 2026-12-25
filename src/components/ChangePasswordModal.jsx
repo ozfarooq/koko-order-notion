@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { X, KeyRound } from 'lucide-react'
 import { changePassword, signOutOtherDevices } from '../data/storage'
+import { Portal } from '../ui/kit'
 
 export default function ChangePasswordModal({ onClose }) {
   const [current, setCurrent] = useState('')
@@ -32,8 +33,8 @@ export default function ChangePasswordModal({ onClose }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onMouseDown={onClose}>
-      <form className="card w-full max-w-sm p-6 space-y-4" onMouseDown={(e) => e.stopPropagation()} onSubmit={handleSubmit}>
+    <Portal><div className="fixed inset-0 z-50 flex justify-center overflow-y-auto overscroll-contain bg-black/40 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]" onMouseDown={onClose}>
+      <form className="card m-auto w-full max-w-sm p-6 space-y-4" onMouseDown={(e) => e.stopPropagation()} onSubmit={handleSubmit}>
         <div className="flex items-center justify-between">
           <h2 className="flex items-center gap-2 text-lg font-bold text-ink"><KeyRound size={18} /> Change password</h2>
           <button type="button" className="flex h-8 w-8 items-center justify-center rounded-lg text-faint hover:bg-subtle2" onClick={onClose}>
@@ -74,6 +75,6 @@ export default function ChangePasswordModal({ onClose }) {
           </>
         )}
       </form>
-    </div>
+    </div></Portal>
   )
 }

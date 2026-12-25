@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { X, Save } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { ease } from '../../ui/motion'
+import { Portal } from '../../ui/kit'
 import { pieceMoney, FC_STATUS_OPTIONS } from '../../data/storage'
 
 const fmt = (n) => (Number(n) || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -102,12 +103,13 @@ export default function SaleDetailsModal({ piece, onClose, onSave }) {
   }
 
   return (
+    <Portal>
     <motion.div className="fixed inset-0 z-50 flex items-end justify-center bg-plum-950/40 backdrop-blur-[2px] sm:items-center sm:p-4"
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} onMouseDown={onClose}>
-      <motion.div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-t-2xl border border-line bg-surface shadow-lift sm:rounded-2xl"
+      <motion.div className="flex max-h-[92vh] max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl border border-line bg-surface shadow-lift sm:rounded-2xl"
         initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.28, ease }} onMouseDown={(e) => e.stopPropagation()}>
         {/* Header */}
-        <div className="flex items-center gap-4 border-b border-line p-5">
+        <div className="flex shrink-0 items-center gap-4 border-b border-line p-5">
           {piece.imageUrl && <img src={piece.imageUrl} alt="" className="h-14 w-14 rounded-lg object-cover bg-subtle2" />}
           <div className="flex-1">
             <h2 className="font-display text-2xl font-semibold text-ink">{piece.product} <span className="font-normal text-faint">· {piece.size || '—'}</span></h2>
@@ -118,6 +120,7 @@ export default function SaleDetailsModal({ piece, onClose, onSave }) {
           </button>
         </div>
 
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
         <div className="grid gap-6 p-5 md:grid-cols-[1fr_260px]">
           {/* Fields */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -183,8 +186,9 @@ export default function SaleDetailsModal({ piece, onClose, onSave }) {
         {(invalid || error) && (
           <div className="mx-5 mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{invalid || error}</div>
         )}
+        </div>
 
-        <div className="flex justify-end gap-2 border-t border-line p-4">
+        <div className="flex shrink-0 justify-end gap-2 border-t border-line px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-4">
           <button className="btn-secondary" onClick={onClose}>Cancel</button>
           <button className="btn-primary" onClick={handleSave} disabled={saving || !!invalid}>
             <Save size={14} />
@@ -193,5 +197,6 @@ export default function SaleDetailsModal({ piece, onClose, onSave }) {
         </div>
       </motion.div>
     </motion.div>
+    </Portal>
   )
 }

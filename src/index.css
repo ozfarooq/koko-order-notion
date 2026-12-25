@@ -63,11 +63,17 @@
 }
 
 @layer components {
+  /* 16px on phones: iPhone Safari zooms into any field with smaller text */
   .input {
-    @apply w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-faint shadow-sm transition
+    @apply w-full min-w-0 rounded-lg border border-line bg-surface px-3 py-2 text-base text-ink placeholder:text-faint shadow-sm transition sm:text-sm
            focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-plum-100 dark:focus:ring-plum-800/60
            disabled:cursor-not-allowed disabled:opacity-60;
   }
+  /* iPhone draws date and month fields at their own width, past the edge of the form */
+  .input[type='date'], .input[type='month'], .input[type='time'], .input[type='datetime-local'] {
+    @apply block min-h-[2.5rem] appearance-none text-left sm:min-h-[2.25rem];
+  }
+  .input::-webkit-date-and-time-value { text-align: left; }
   .label { @apply mb-1 block font-label text-[10.5px] font-semibold uppercase tracking-wider text-muted; }
 
   .btn-primary {
