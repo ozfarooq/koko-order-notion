@@ -1,0 +1,177 @@
+---
+title: Meta ads integration (Facebook + Instagram)
+status: M0–M2 built (2026-12-28), migration 038
+date: 2026-12-28
+applies_to: Koko CRM first, then ATELIQ (built separately in its own repo)
+---
+
+# Meta ads integration
+
+See every Meta campaign, ad set and ad, with spend, reach, impressions, clicks and results, split between
+Facebook and Instagram, inside the app. Everything is read-only: the app never creates, edits, pauses or pays for
+ads.
+
+## 1. What the owner sees
+
+**Marketing › Overview** (period picker: this month, last month, last 7/30 days, custom):
+
+- Tiles for spend, reach, impressions, clicks, CTR, cost per click and results (purchases or messages started).
+- Facebook vs Instagram side by side for the same figures.
+- Spend per day as a chart, with campaigns stacked.
+- Cost per order: spend ÷ orders the CRM recorded from the Instagram and Shopify channels in the same period.
+  Meta's own "purchases" figure is shown beside it, and the two are never mixed.
+
+**Marketing › Campaigns** is a table you drill into, from campaign to ad set to ad:
+
+- Columns: status, objective, budget, spend, reach, impressions, frequency, clicks, CTR, CPC, CPM and results.
+- Each ad shows its thumbnail and text, and links out to Ads Manager.
+- Filters: status (active, paused, all), platform (Facebook, Instagram) and objective.
+
+**Settings › Integrations › Meta** (owner only) holds the settings listed in section 4.
+
+## 2. How it works
+
+```
+Meta Marketing API (Graph API, server side only)
+   │  token kept encrypted in the database, never sent to the browser
+   ▼
+lib/meta.js ── sync ──► meta_* tables (structure + daily figures)
+   ▲                         │
+   │ "Refresh now" / daily    ▼
+api/marketing/*  ◄──── pages read from our own tables (fast; no Meta call per page view)
+```
+
+**Endpoints we call**
+
+| Purpose | Endpoint (on the pinned Graph API version) |
+|---|---|
+| Check the connection | `GET /act_{id}?fields=name,currency,timezone_name,account_status` |
+| Structure | `GET /act_{id}/campaigns`, `/adsets`, `/ads` (name, status, objective, budgets, start/stop, creative) |
+| Daily figures | `GET /act_{id}/insights?level=ad&time_increment=1&breakdowns=publisher_platform` |
+| Reach for a period | `GET /act_{id}/insights?level=campaign&time_range=…` (live, cached per range) |
+| Thumbnails | `GET /{creative_id}?fields=thumbnail_url,body,title` |
+
+**Data rules that matter**
+
+- **Reach is not added up.** Daily reach can't be summed, because the same person counts once per day. The figures
+  that can be added (spend, impressions, clicks, results) are stored daily. Reach for any period is asked from Meta
+  for that period and cached.
+- **Recent days change.** Meta keeps revising the last ~3 days (late conversions and billing), so every sync
+  re-reads the last 3 days. Older days are settled.
+- **History.** Meta keeps insights for 37 months. The first sync backfills the period chosen in settings (default
+  12 months), one month per request.
+- **Amounts** are shown in the ad account's currency. PKR conversion at a set rate is optional (a setting).
+- **Results** come from Meta's `actions` list. Which action counts as a "result" is a setting: purchases, messages
+  started (Instagram/WhatsApp DMs) or link clicks.
+- **Attribution window** is Meta's default (7-day click, 1-day view) unless it's changed in settings. The window
+  used is printed on the page.
+- **Rate limits.** Meta limits calls per ad account. The sync makes few, large requests, waits and retries when
+  Meta says "slow down", and never calls Meta when a page is opened.
+
+**Tables (one migration)**
+
+| Table | Holds |
+|---|---|
+| `meta_settings` | one row: the encrypted token (last 4 shown), whose token it is, and the configurable values in §4 |
+| `meta_accounts` | the chosen ad accounts: name, currency, timezone, how far figures are loaded, last sync, last error |
+| `meta_campaigns`, `meta_adsets`, `meta_ads` | Meta id, parent id, name, status, objective, budget, dates, creative fields, raw JSON |
+| `meta_insights_daily` | date × ad × platform: spend, impressions, clicks, link clicks, purchases (+ value), messages, leads, raw actions JSON |
+| `meta_reach_cache` | level, object id, date range, platform → reach, frequency, fetched at |
+| `meta_sync_runs` | started, finished, rows, error: shown on the settings page |
+
+The token is encrypted with a key held in an environment variable (`SETTINGS_KEY`), so a database dump alone is not
+enough to use it. The settings page shows only the last 4 characters.
+
+**Permissions:** `marketing:read` lets someone see the pages, and `marketing:settings` lets them change the
+connection and settings (owner only).
+
+**CSP:** ad thumbnails come from Meta's image servers (`*.fbcdn.net`), so either that host is added to `img-src` or
+the thumbnails are fetched and served through our own server. The plan is to serve them through our server, which
+keeps the CSP tight.
+
+## 3. Connecting the ad account
+
+**Koko (one brand, its own ad account): a System User token**
+
+1. A Meta app of type *Business* in developers.facebook.com, with the *Marketing API* product added. It can stay in
+   Development mode, which is enough for reading ad accounts the business owns.
+2. In Business Settings › Users › System users: create "Koko CRM" (Employee role) and assign it the ad account with
+   *View performance*, plus the app.
+3. Generate a token for that system user with `ads_read` (and `business_management` to list accounts). Set it to
+   *never expire*.
+4. Paste the token into Settings › Integrations › Meta and press **Test connection**.
+
+There is no login flow and no app review, and nothing expires unless someone removes the system user.
+
+**ATELIQ (many brands, each with its own ad account): Facebook Login for Business**
+
+Each brand clicks **Connect Meta**, signs in, and picks its business and ad accounts. Meta then hands back a
+business-integration system-user token for that brand, which doesn't expire. That flow needs:
+
+- **Business Verification** of the company that owns the ATELIQ Meta app (legal documents, takes days to weeks).
+- **App Review** for *Advanced Access* to `ads_read` (and `business_management`). This needs a screencast of the
+  flow, a privacy policy URL, a data-deletion URL or callback, and a terms URL.
+- A **Login for Business configuration** in the app (permissions, token type: system user).
+- Until approval, the app only works for people with a role on the app. That is enough to test with Koko's own
+  account.
+
+Start verification and review as soon as ATELIQ wants this. It is the slowest part, and nothing on our side
+shortens it.
+
+## 4. Settings (all configurable)
+
+| Setting | Default | Notes |
+|---|---|---|
+| Ad accounts | (none) | Pick one or more from the accounts the token can see |
+| Token | (none) | Write-only; "Test connection" shows account name, currency, status |
+| History to load | 12 months | Up to 37 |
+| Auto refresh | Daily, 06:00 PKT | Off / daily; "Refresh now" button always there |
+| What counts as a result | Purchases | Purchases / Messages started / Link clicks / Leads |
+| Attribution window | Meta default (7d click, 1d view) | 1d click, 7d click, 7d click + 1d view |
+| Platforms shown | Facebook + Instagram | Audience Network / Messenger optional |
+| Include archived and deleted | Off | |
+| Show amounts in PKR | Off | With a fixed rate, or the rate from Finance settings |
+| Who can see Marketing | Owner | Uses roles / permissions |
+| Cost-per-order channels | Instagram, Shopify | Which order channels count as ad-driven |
+
+The daily refresh needs a scheduled job (Vercel Cron). Scheduled jobs are on the deferred-architecture list, so
+phase M1 ships with **Refresh now** plus a "refresh if older than 6 hours" check when the page opens. The cron is
+added when that list is picked up.
+
+## 5. Phases
+
+| Phase | What | Done when |
+|---|---|---|
+| **M0** Connect | Migration, encrypted token, settings page, Test connection, sync log | Settings shows Koko's account name, currency and status |
+| **M1** Sync + overview | Backfill, daily figures, reach cache, Overview page (tiles, FB vs IG, spend chart) | Overview totals match Ads Manager for last month (spend exact; reach within Meta's rounding) |
+| **M2** Campaigns | Campaign › ad set › ad drill-down, thumbnails via our server, filters, link to Ads Manager | Every active ad visible with its figures |
+| **M3** Orders link | Cost per order from CRM orders by channel; optional UTM match on Shopify orders | Owner agrees the numbers on one month |
+| **M4** Alerts (optional) | Bell notifications: ad rejected, account disabled, spend over a monthly cap, token stopped working | |
+| Later (optional) | Instagram organic: followers, post reach (a different API: Instagram Graph API, `instagram_manage_insights`) | |
+
+**Tests:** Meta's responses are recorded once (with made-up names and numbers) and replayed. Tests never call Meta,
+and the sync is tested against a fake fetch. Read-only means nothing can be changed by mistake, but the token is
+still never put into tests or commits.
+
+## 6. Finance
+
+This module only reports figures. It does **not** post anything to the ledger. Meta's charges reach the books the
+way they do today (card or bank statement and receipt through the Inbox), so nothing is booked twice. A later,
+optional step: on the Bank screen, suggest "Meta ads" as the category for card lines that match Meta's billing
+amounts.
+
+## 7. What changes for ATELIQ
+
+The same tables, sync code and pages work, with these differences:
+
+| Area | Koko | ATELIQ |
+|---|---|---|
+| Connect | Paste a system-user token | "Connect Meta" button (Login for Business), per brand |
+| Meta app | Koko's own app, Development mode | ATELIQ's app, verified business, Advanced Access after review |
+| Tables | One connection | Every `meta_*` row carries the tenant id; queries scoped by tenant |
+| Sync | One account | Queue per tenant; spread over the hour so one brand can't use up the rate limit for others |
+| Legal pages | Not needed | Privacy policy, data-deletion callback (remove a brand's Meta data on request), terms |
+| Disconnect | Remove token | "Disconnect" deletes the token and that brand's Meta data |
+| Plans / pricing | n/a | Decide whether Marketing is in the base plan or an add-on |
+
+ATELIQ is built in its own repo, from this plan. Code isn't copied across.

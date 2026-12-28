@@ -1,7 +1,7 @@
 import {
   LayoutDashboard, ClipboardList, Kanban, PlusCircle, Users, Store, FileText, Images, Contact, Shirt,
   Truck, ReceiptText, Settings, Building2, Boxes, HelpCircle, BookOpen, Settings2, BarChart3, Library, Receipt, ShoppingBasket, HandCoins, UserCog, Inbox, Banknote, Target, Cpu, Workflow, Palette, Database, Map, Landmark, Calculator, CalendarCheck, Scale,
-  ShoppingBag, Scissors, Wallet, MessageCircle, Tags,
+  ShoppingBag, Scissors, Wallet, MessageCircle, Tags, Megaphone,
 } from 'lucide-react'
 
 // Screens switched on as each phase ships
@@ -76,6 +76,15 @@ export function buildNav({ can, user, resellers = [], messages = 0 }) {
       ...resellers.map((r) => ({ to: `/resellers/${r.id}`, label: r.name, icon: Store, count: r.atStore })),
       ...resellers.flatMap((r) => resellerPages(r, { can }).slice(1).map((i) => ({ ...i, label: `${r.name} · ${i.label}`, hidden: true }))),
       { to: '/resellers/new', label: 'Add reseller', icon: Building2, when: can('resellers:manage') },
+    ]) })
+  }
+
+  // Marketing: the Meta (Facebook + Instagram) ad accounts, read-only
+  if (can('marketing:read')) {
+    sections.push({ title: 'Marketing', base: '/marketing', items: keep([
+      { to: '/marketing', label: 'Overview', icon: Megaphone, end: true },
+      { to: '/marketing/campaigns', label: 'Campaigns', icon: Target },
+      { to: '/marketing/settings', label: 'Meta settings', icon: Settings2, when: can('marketing:settings') },
     ]) })
   }
 

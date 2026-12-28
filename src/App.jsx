@@ -56,6 +56,10 @@ const People          = lazy(() => import('./pages/finance/People'))
 const FinanceInbox    = lazy(() => import('./pages/finance/Inbox'))
 const FinanceSales    = lazy(() => import('./pages/finance/Sales'))
 const DocPage         = lazy(() => import('./pages/docs/DocPage'))
+const MarketingOverview = lazy(() => import('./pages/marketing/Overview'))
+const MarketingCampaigns = lazy(() => import('./pages/marketing/Campaigns'))
+const MarketingCampaign = lazy(() => import('./pages/marketing/CampaignDetail'))
+const MarketingSettings = lazy(() => import('./pages/marketing/MarketingSettings'))
 const FinanceBank     = lazy(() => import('./pages/finance/Bank'))
 const BankStatement   = lazy(() => import('./pages/finance/Bank').then((m) => ({ default: m.BankStatement })))
 const FinanceCosting  = lazy(() => import('./pages/finance/Costing'))
@@ -205,6 +209,10 @@ export default function App() {
                 <Route path="/fashion-collage" element={<LegacyReseller to="/stock" />} />
                 <Route path="/reports/fc-inventory" element={<LegacyReseller to="/reports/inventory" />} />
                 <Route path="/reports/fc-photos" element={<LegacyReseller to="/reports/product-sheet" />} />
+                <Route path="/marketing" element={<Require permission="marketing:read"><MarketingOverview /></Require>} />
+                <Route path="/marketing/campaigns" element={<Require permission="marketing:read"><MarketingCampaigns /></Require>} />
+                <Route path="/marketing/campaigns/:id" element={<Require permission="marketing:read"><MarketingCampaign /></Require>} />
+                <Route path="/marketing/settings" element={<Require permission="marketing:settings"><MarketingSettings /></Require>} />
                 <Route path="/messages" element={<Require permission="orders:read"><MessagesQueue /></Require>} />
                 <Route path="/courier" element={<Require permission="dashboard:money"><CourierOverview /></Require>} />
                 <Route path="/courier/bookings" element={<Require permission="orders:read"><CourierBookings /></Require>} />

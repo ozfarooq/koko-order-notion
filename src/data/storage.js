@@ -248,3 +248,17 @@ export const publicTracking  = (token)     => api(`/public/track/${token}`)
 // ── Reports ──
 export const getReports = () => api('/reports')
 export const runReport  = (id, params = {}) => api(`/reports/${id}?${new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v != null)).toString()}`)
+
+// ── Marketing › Meta ads (lib/meta.js) ─────────────────────────────────
+const qs = (o) => new URLSearchParams(Object.entries(o || {}).filter(([, v]) => v != null && v !== '')).toString()
+export const getMarketingOverview  = (q)    => api(`/marketing/overview?${qs(q)}`)
+export const getMarketingCampaigns = (q)    => api(`/marketing/campaigns?${qs(q)}`)
+export const getMarketingCampaign  = (id, q) => api(`/marketing/campaigns/${encodeURIComponent(id)}?${qs(q)}`)
+export const syncMarketing         = (continuing = false) => api('/marketing/sync', post({ continuing }))
+export const getMarketingSettings  = ()     => api('/marketing/settings')
+export const saveMarketingSettings = (d)    => api('/marketing/settings', { method: 'PATCH', body: JSON.stringify(d) })
+export const setMarketingToken     = (token) => api('/marketing/token', { method: 'PUT', body: JSON.stringify({ token }) })
+export const removeMarketingToken  = ()     => api('/marketing/token', { method: 'DELETE', body: '{}' })
+export const getMetaAdAccounts     = ()     => api('/marketing/accounts')
+export const chooseMetaAdAccounts  = (accountIds) => api('/marketing/accounts', { method: 'PUT', body: JSON.stringify({ accountIds }) })
+export const testMarketing         = ()     => api('/marketing/test', post({}))
