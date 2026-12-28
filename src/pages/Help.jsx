@@ -135,7 +135,7 @@ function sectionsFor({ can, resellers }) {
           <dl className="divide-y divide-line">
             <Term k="Samples">One shoot sample per design, for any collection. <b>Missing a sample</b> shows designs without one; <b>Add samples</b> adds many at once. Click a sample to send it to a shoot, bring it back, or <b>Sell</b> it.</Term>
             <Term k="Studio stock">Returns from resellers or customers and spare pieces, for sale (damaged ones show their label and asking price), plus pieces ready for the next shipment. <b>Sell</b> opens a new order for that exact piece.</Term>
-            <Term k="Being made">Pieces being stitched for a reseller shipment; tick the finished ones and <b>Mark ready</b>.</Term>
+            <Term k="Being made">Customer outfits in tailoring or ready (shown, not counted as stock), and pieces being stitched for a reseller shipment; tick the finished shipment pieces and <b>Mark ready</b>.</Term>
             <Term k="Damaged">Mark damaged asks whether it can still be sold (label and price) or is written off.</Term>
           </dl>
         </>

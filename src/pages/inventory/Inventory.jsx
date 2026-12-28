@@ -15,6 +15,7 @@ import { useAuth } from '../../auth/AuthContext'
 import { PageHeader, StatCard, Modal, Portal, Field, Segmented, EmptyState, SkeletonRows, SkeletonCards, ErrorBanner, fmtDate } from '../../ui/kit'
 import { ease, listParent, listItem } from '../../ui/motion'
 import ProductPicker from '../orders/ProductPicker'
+import StatusBadge from '../../components/StatusBadge'
 import { confirmDialog } from '../../ui/dialog'
 
 const SHORT = { 'X-Small': 'XS', Small: 'S', Medium: 'M', Large: 'L', 'X-Large': 'XL', Custom: 'Custom' }
@@ -692,8 +693,27 @@ function StudioStockTab({ version, canWrite, canSell, onOpen, onChanged }) {
   )
 }
 
-// ── Being made: pieces stitched for the next shipment ──────────────────
-function MakingTab({ version, canWrite, onOpen, onChanged }) {
+// Customer outfits in tailoring or ready: shown here, never counted as stock; each row opens its order
+function CustomerOrderRows({ lines }) {
+  if (!lines.length) return <p className="card p-6 text-center text-sm text-muted">No customer orders in tailoring or ready.</p>
+  return (
+    <div className="card divide-y divide-line overflow-hidden">
+      {lines.map((l) => (
+        <Link key={l.id} to={`/orders/${l.orderId}`} className="flex flex-wrap items-center gap-3 px-3 py-2.5 transition hover:bg-subtle/60 sm:flex-nowrap sm:px-4">
+          <PhotoPeek photos={l.images} name={l.product} className="h-12 w-9" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium text-ink">{l.product} <span className="font-normal text-muted">· {l.size || 'No size'}{l.quantity > 1 ? ` · ×${l.quantity}` : ''}</span></p>
+            <p className="truncate text-xs text-faint">{[l.orderNumber, l.customer, l.orderType === 'PR' && 'PR', l.collection, l.deliveryDate && `due ${fmtDate(l.deliveryDate, { day: 'numeric', month: 'short' })}`].filter(Boolean).join(' · ')}</p>
+          </div>
+          <StatusBadge status={l.status} />
+        </Link>
+      ))}
+    </div>
+  )
+}
+
+// ── Being made: pieces stitched for the next shipment, and customer orders ──
+function MakingTab({ version, canWrite, onOpen, onChanged, customerOrders }) {
   const [pieces, setPieces] = useState(null)
   useEffect(() => { getStockPieces({ status: 'In Production' }).then(setPieces).catch((e) => toast.error(e.message)) }, [version])
   if (!pieces) return <SkeletonRows rows={4} />
@@ -701,11 +721,20 @@ function MakingTab({ version, canWrite, onOpen, onChanged }) {
     try { const r = await moveStockPieces(ids, 'At Studio', 'Ready'); toast.success(`${r.moved} piece${r.moved === 1 ? '' : 's'} ready`); done(); onChanged() }
     catch (err) { toast.error(err.message) }
   }
+  const tailoring = customerOrders.filter((l) => l.status === 'In Tailoring').length
   return (
-    <div className="space-y-2 pb-20">
-      <p className="text-xs text-muted">Tick the pieces that are finished and click <b>Mark ready</b>; they move to Studio stock, ready for the shipment.</p>
-      <PieceRows pieces={pieces} canWrite={canWrite} canSell={false} onOpen={onOpen} empty="Nothing being made right now."
-        actions={[{ label: 'Mark ready', icon: PackageCheck, primary: true, run: ready }]} />
+    <div className="space-y-5 pb-20">
+      <section className="space-y-2">
+        <h2 className="section-title">Customer orders <span className="font-normal text-muted">· {tailoring} in tailoring, {customerOrders.length - tailoring} ready</span></h2>
+        <p className="text-xs text-muted">Outfits stitched for a customer. They already belong to the customer, so they aren't counted as stock; the order's status moves them on. Click one to open its order.</p>
+        <CustomerOrderRows lines={customerOrders} />
+      </section>
+      <section className="space-y-2">
+        <h2 className="section-title">For the next shipment <span className="font-normal text-muted">· {pieces.length}</span></h2>
+        <p className="text-xs text-muted">Tick the pieces that are finished and click <b>Mark ready</b>; they move to Studio stock, ready for the shipment.</p>
+        <PieceRows pieces={pieces} canWrite={canWrite} canSell={false} onOpen={onOpen} empty="Nothing being made for a shipment right now."
+          actions={[{ label: 'Mark ready', icon: PackageCheck, primary: true, run: ready }]} />
+      </section>
     </div>
   )
 }
@@ -736,6 +765,7 @@ export default function Inventory() {
   const asPicked = (p) => ({ id: p.productId, name: p.product, imageUrl: p.imageUrl, collection: p.collection })
   const samples = data ? data.products.flatMap((p) => p.samples).filter((x) => ['At Studio', 'At Shoot'].includes(x.status)) : []
   const atShoot = samples.filter((x) => x.status === 'At Shoot').length
+  const customerPieces = (data?.customerOrders || []).reduce((n, l) => n + (l.quantity || 1), 0)
   const addFor = {
     samples: { label: 'Add samples', icon: Camera, open: () => setBulk({ kind: 'Sample', status: 'At Studio', source: 'Made' }) },
     stock: { label: 'Add pieces', icon: Plus, open: () => setBulk({ kind: 'Stock', status: 'At Studio', source: 'Opening count' }) },
@@ -753,7 +783,8 @@ export default function Inventory() {
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Card to="samples"><StatCard label="Shoot samples" value={samples.length} icon={Camera} tone="plum" sub={atShoot ? `${atShoot} at the shoot` : 'At the studio'} /></Card>
           <Card to="stock"><StatCard dark label="Studio stock" value={data.stats.atStudio} icon={Warehouse} sub={data.stats.damagedForSale ? `${data.stats.damagedForSale} damaged, for sale` : 'Returns, spares, ready pieces'} /></Card>
-          <Card to="making"><StatCard label="Being made" value={data.stats.inProduction} icon={Scissors} tone="orange" sub="For the next shipment" /></Card>
+          <Card to="making"><StatCard label="Being made" value={data.stats.inProduction + customerPieces} icon={Scissors} tone="orange"
+            sub={customerPieces ? `${customerPieces} for customers · ${data.stats.inProduction} for a shipment` : 'For the next shipment'} /></Card>
           <StatCard label="At resellers" value={data.stats.atResellers} icon={Store} sub="On each reseller's Stock page" />
         </div>
       )}
@@ -765,7 +796,7 @@ export default function Inventory() {
           <motion.div key={tab} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18, ease }}>
             {tab === 'samples' && <SamplesTab data={data} canWrite={canWrite} onOpenSample={openSample} onAddOne={(p) => setAdding({ sample: true, preset: asPicked(p) })} />}
             {tab === 'stock' && <StudioStockTab version={version} canWrite={canWrite} canSell={canSell} onOpen={setPiece} onChanged={changed} />}
-            {tab === 'making' && <MakingTab version={version} canWrite={canWrite} onOpen={setPiece} onChanged={changed} />}
+            {tab === 'making' && <MakingTab version={version} canWrite={canWrite} onOpen={setPiece} onChanged={changed} customerOrders={data.customerOrders || []} />}
           </motion.div>
         </AnimatePresence>
       )}
