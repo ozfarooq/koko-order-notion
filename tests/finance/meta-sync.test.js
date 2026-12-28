@@ -170,7 +170,8 @@ test("website orders: matched to the ad from Shopify's visit (last click, else f
   const paid = { source: 'ig', medium: 'paid', campaign: CAMP, content: AD, term: SET }
   const at = (d) => `${addDays(TODAY, -d)}T10:00:00Z`
   const order = (id, name, d, total, journey, cancelled = false) => ({ id: `gid://shopify/Order/${id}`, name, createdAt: at(d), cancelledAt: cancelled ? at(d) : null,
-    displayFinancialStatus: 'PAID', totalPriceSet: { shopMoney: { amount: String(total), currencyCode: 'PKR' } }, customerJourneySummary: journey })
+    displayFinancialStatus: 'PAID', totalPriceSet: { shopMoney: { amount: String(total), currencyCode: 'PKR' } }, customerJourneySummary: journey,
+    lineItems: { nodes: [{ name: `Piece ${id} - M`, quantity: 1 }] } })
   const orders = [
     order(1, 'T-1', 2, 14500, { daysToConversion: 1, lastVisit: { source: 'Instagram', utmParameters: paid }, firstVisit: { source: 'Instagram', utmParameters: paid } }),
     order(2, 'T-2', 3, 12000, { lastVisit: { source: 'Instagram', utmParameters: { source: 'ig', medium: 'social', content: 'link_in_bio' } }, firstVisit: { source: 'Instagram', landingPage: `/products/x?utm_source=ig&utm_medium=paid&utm_campaign=${CAMP}&utm_content=${AD}&utm_term=${SET}` } }),
@@ -189,6 +190,9 @@ test("website orders: matched to the ad from Shopify's visit (last click, else f
   assert.equal(o.adOrders.count, 2, 'the cancelled and the direct order are not counted')
   assert.deepEqual([o.adOrders.lastClick, o.adOrders.firstVisit, o.adOrders.revenue], [1, 1, 26500])
   assert.equal(o.adOrders.list[0].adName, 'Velvet video'); assert.equal(o.adOrders.list[0].campaignName, 'Eid sale')
+  assert.deepEqual(o.adOrders.list[0].items, [{ name: 'Piece 1 - M', quantity: 1 }], 'what was bought, which can be another piece than the ad shows')
+  assert.equal(o.adOrders.list[0].crmOrderId, null, 'not in the CRM')
+  if (process.env.SHOPIFY_SHOP) assert.equal(o.adOrders.list[0].shopifyUrl, `https://${process.env.SHOPIFY_SHOP}/admin/orders/1`)
   assert.equal(o.adOrders.roas, 26500 / (o.totals.spend * 75), 'sales against spend at the PKR rate')
   const c = await meta.campaign(CAMP, { from: addDays(TODAY, -6), to: TODAY })
   assert.equal(c.adOrders.count, 2); assert.equal(c.ads.find((a) => a.id === AD).shopOrders, 2); assert.equal(c.adsets[0].shopOrders, 2)

@@ -6,3 +6,6 @@ dist/
 
 # Tesseract files, copied from node_modules by scripts/copy-tesseract.js
 public/tesseract/
+
+# Local secrets (Meta token etc.): never commit
+KEY/
