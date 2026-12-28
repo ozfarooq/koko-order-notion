@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Megaphone, ArrowRight, Settings2, PlugZap, AlertTriangle } from 'lucide-react'
+import { Megaphone, ArrowRight, Settings2, PlugZap } from 'lucide-react'
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Legend } from 'recharts'
 import { getMarketingOverview } from '../../data/storage'
 import { useAuth } from '../../auth/AuthContext'
@@ -30,7 +30,6 @@ export default function MarketingOverview() {
   }
   const totalSpend = d?.byPlatform?.reduce((a, p) => a + p.spend, 0) || 0
   const ao = d?.adOrders || { count: 0, list: [] }
-  const pixelGap = d?.display?.result === 'purchase' && !t?.purchases && ao.count > 0
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
@@ -51,14 +50,6 @@ export default function MarketingOverview() {
           <StatCard label="Website orders from ads" value={num(ao.count)} tone="green"
             sub={ao.count ? `${shopMoney(ao.revenue, ao.currency)} sales · ${money(ao.costPerOrder)} each${ao.roas != null ? ` · ${ao.roas.toFixed(1)}× spend` : ''}` : 'none in this period (Shopify)'} />
         </div>
-
-        {pixelGap && (
-          <div className="flex gap-3 rounded-xl border border-amber-300/70 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700/50 dark:bg-amber-950/30 dark:text-amber-200">
-            <AlertTriangle size={18} className="mt-0.5 flex-shrink-0" />
-            <p>Shopify shows <b>{ao.count} order{ao.count === 1 ? '' : 's'}</b> from these ads, but Meta received <b>no purchases</b> from the website: the pixel sends product views and add-to-carts, not the purchase. So Meta can't optimise the sales campaigns for buyers.
-              Fix it in Shopify › <b>Facebook &amp; Instagram</b> app › Settings › <b>Data sharing</b>: set it to <b>Maximum</b>, then check Meta Events Manager shows <b>Purchase</b> after the next order. Until then, the website orders here are counted from Shopify.</p>
-          </div>
-        )}
 
         {/* Facebook against Instagram */}
         <section className="card p-4 sm:p-5">
