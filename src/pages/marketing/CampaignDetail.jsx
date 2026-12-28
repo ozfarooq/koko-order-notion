@@ -7,7 +7,7 @@ import { Target, ArrowLeft, ExternalLink, ImageOff } from 'lucide-react'
 import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, CartesianGrid, Legend } from 'recharts'
 import { getMarketingCampaign } from '../../data/storage'
 import { PageHeader, StatCard, SkeletonCards } from '../../ui/kit'
-import { useMarketingFilters, Filters, RefreshButton, FreshnessLine, moneyFor, num, compact, pct, ratio, StatusBadge, objectiveName, PLATFORM_COLORS } from './shared'
+import { useMarketingFilters, Filters, RefreshButton, FreshnessLine, moneyFor, num, compact, pct, ratio, StatusBadge, objectiveName, PLATFORM_COLORS, AdOrders, shopMoney } from './shared'
 
 const dayLabel = (d) => new Date(`${d}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 
@@ -43,8 +43,8 @@ export default function MarketingCampaign() {
           <StatCard label="Reach" value={c.reach == null ? '—' : compact(c.reach)} sub={c.reach == null ? 'not available' : `seen ${ratio(c.frequency)} times each`} />
           <StatCard label="Impressions" value={compact(c.impressions)} />
           <StatCard label="Clicks" value={compact(c.clicks)} sub={`CTR ${pct(c.ctr)} · CPC ${money(c.cpc, { digits: 2 })}`} />
-          <StatCard label="Link clicks" value={compact(c.linkClicks)} />
-          <StatCard label={d.display.resultLabel} value={num(c.results)} tone="green" sub={c.results ? `${money(c.costPerResult, { digits: 2 })} each` : 'none in this period'} />
+          <StatCard label="Website orders" value={num(d.adOrders.count)} tone="green" sub={d.adOrders.count ? `${shopMoney(d.adOrders.revenue, d.adOrders.currency)} · ${money(d.adOrders.costPerOrder)} each` : `${compact(c.linkClicks)} link clicks`} />
+          <StatCard label={`${d.display.resultLabel} (Meta)`} value={num(c.results)} sub={c.results ? `${money(c.costPerResult, { digits: 2 })} each` : 'none reported by Meta'} />
         </div>
 
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
@@ -85,13 +85,14 @@ export default function MarketingCampaign() {
         <section className="card overflow-hidden">
           <h2 className="border-b border-line px-4 py-3 font-display text-[17px] font-semibold text-ink sm:px-5">Ad Sets <span className="text-sm font-normal text-muted">({d.adsets.length})</span></h2>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] text-sm">
+            <table className="w-full min-w-[900px] text-sm">
               <thead className="bg-subtle/60 text-left text-[11px] uppercase tracking-wider text-muted">
                 <tr>
                   <th className="px-3 py-2 font-semibold">Ad set</th><th className="px-3 py-2 text-right font-semibold">Spend</th>
                   <th className="px-3 py-2 text-right font-semibold">Reach</th><th className="px-3 py-2 text-right font-semibold">Impr.</th>
                   <th className="px-3 py-2 text-right font-semibold">Clicks</th><th className="px-3 py-2 text-right font-semibold">CTR</th>
                   <th className="px-3 py-2 text-right font-semibold">{d.display.resultLabel}</th><th className="px-3 py-2 text-right font-semibold">Per result</th>
+                  <th className="px-3 py-2 text-right font-semibold">Web orders</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -108,6 +109,7 @@ export default function MarketingCampaign() {
                     <td className="px-3 py-2 text-right tabular-nums">{pct(a.ctr)}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{num(a.results)}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{a.results ? money(a.costPerResult, { digits: 2 }) : '—'}</td>
+                    <td className="px-3 py-2 text-right font-semibold tabular-nums text-ink">{num(a.shopOrders)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -134,7 +136,7 @@ export default function MarketingCampaign() {
                   <div><dt className="text-muted">Spend</dt><dd className="font-semibold tabular-nums text-ink">{money(a.spend)}</dd></div>
                   <div><dt className="text-muted">Reach</dt><dd className="tabular-nums text-ink">{compact(a.reach)}</dd></div>
                   <div><dt className="text-muted">CTR</dt><dd className="tabular-nums text-ink">{pct(a.ctr)}</dd></div>
-                  <div><dt className="text-muted" title={d.display.resultLabel}>Results</dt><dd className="tabular-nums text-ink">{num(a.results)}</dd></div>
+                  <div><dt className="text-muted" title="Shopify orders from this ad">Web orders</dt><dd className="font-semibold tabular-nums text-ink">{num(a.shopOrders)}</dd></div>
                 </dl>
                 {a.previewUrl && <a href={a.previewUrl} target="_blank" rel="noreferrer" className="flex items-center gap-1 border-t border-line px-3 py-2 text-xs font-semibold text-accent hover:bg-subtle/60">See the ad on Facebook<ExternalLink size={11} /></a>}
               </article>
@@ -142,6 +144,7 @@ export default function MarketingCampaign() {
           </div>
         </section>
 
+        <AdOrders ao={d.adOrders} showCampaign={false} />
         {d.reachError && <p className="text-xs text-amber-700 dark:text-amber-300">Reach couldn't be read from Meta just now ({d.reachError}).</p>}
         <FreshnessLine freshness={d.freshness} display={d.display} />
       </>}

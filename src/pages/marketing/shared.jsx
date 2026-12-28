@@ -1,7 +1,7 @@
 // Shared by the Marketing pages: the period / account / platform filters (kept in the address, so a link opens the
 // same view), amounts in the ad account's currency (or PKR at the rate in settings), and the Refresh button.
 import { useEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { RefreshCw, Loader2 } from 'lucide-react'
 import { syncMarketing } from '../../data/storage'
@@ -158,5 +158,35 @@ export function FreshnessLine({ freshness, display }) {
       {display?.showPkr && ` · amounts in PKR at ${display.pkrRate} per ${display.currency}`}
       {freshness.lastError && <span className="text-rose-600"> · last refresh failed: {freshness.lastError}</span>}
     </p>
+  )
+}
+
+// Sales in the shop's own currency (Shopify: PKR)
+export const shopMoney = (v, cur = 'PKR') => (v == null ? '—' : `${cur} ${Math.round(v).toLocaleString('en-US')}`)
+
+// Website orders matched to an ad (Shopify keeps the ad's IDs on the buyer's visit)
+export function AdOrders({ ao, search = '', showCampaign = true }) {
+  if (!ao?.list?.length) return null
+  return (
+    <section className="card p-4 sm:p-5">
+      <h2 className="font-display text-[17px] font-semibold text-ink">Website Orders from Ads <span className="text-sm font-normal text-muted">({ao.count})</span></h2>
+      <p className="mb-2 text-xs text-muted">From Shopify: the ad the buyer clicked before ordering{ao.firstVisit ? `; ${ao.firstVisit} first came from an ad and came back another way` : ''}. Cancelled orders are left out.</p>
+      <ul className="divide-y divide-line">
+        {ao.list.map((o) => (
+          <li key={o.name} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 py-2 text-sm">
+            <span className="w-20 font-semibold text-ink">{o.name}</span>
+            <span className="w-20 text-xs text-muted">{new Date(o.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
+            <span className="min-w-0 flex-1 text-xs text-ink-soft">
+              {showCampaign && <Link to={`/marketing/campaigns/${o.campaignId}${search}`} className="font-semibold text-accent hover:underline">{o.campaignName}</Link>}
+              {o.adName && <>{showCampaign ? ' › ' : ''}<span className="text-ink">{o.adName}</span></>}
+              {!showCampaign && !o.adName && <span className="text-muted">ad not recorded</span>}
+              {o.touch === 'first' && <span className="ml-1.5 rounded bg-subtle2 px-1.5 py-0.5 text-[10px] font-semibold text-muted">first visit</span>}
+            </span>
+            <span className="text-[11px] text-muted">{o.status === 'PAID' ? 'Paid' : o.status === 'PENDING' ? 'Payment pending' : (o.status || '').toLowerCase().replace(/_/g, ' ')}</span>
+            <span className="w-28 text-right font-semibold tabular-nums text-ink">{shopMoney(o.total, o.currency)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }

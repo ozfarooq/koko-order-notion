@@ -262,3 +262,4 @@ export const removeMarketingToken  = ()     => api('/marketing/token', { method:
 export const getMetaAdAccounts     = ()     => api('/marketing/accounts')
 export const chooseMetaAdAccounts  = (accountIds) => api('/marketing/accounts', { method: 'PUT', body: JSON.stringify({ accountIds }) })
 export const testMarketing         = ()     => api('/marketing/test', post({}))
+export const checkMetaPixel        = ()     => api('/marketing/pixel', post({}))

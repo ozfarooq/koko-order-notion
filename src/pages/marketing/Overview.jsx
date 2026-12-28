@@ -3,12 +3,12 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Megaphone, ArrowRight, Settings2, PlugZap } from 'lucide-react'
+import { Megaphone, ArrowRight, Settings2, PlugZap, AlertTriangle } from 'lucide-react'
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Legend } from 'recharts'
 import { getMarketingOverview } from '../../data/storage'
 import { useAuth } from '../../auth/AuthContext'
 import { PageHeader, StatCard, SkeletonCards, EmptyState } from '../../ui/kit'
-import { useMarketingFilters, Filters, RefreshButton, FreshnessLine, moneyFor, num, compact, pct, change, ratio, platformName, PLATFORM_COLORS, SERIES_COLORS, StatusBadge, objectiveName } from './shared'
+import { useMarketingFilters, Filters, RefreshButton, FreshnessLine, moneyFor, num, compact, pct, change, ratio, platformName, PLATFORM_COLORS, SERIES_COLORS, StatusBadge, objectiveName, AdOrders, shopMoney } from './shared'
 
 const dayLabel = (d) => new Date(`${d}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 
@@ -29,6 +29,8 @@ export default function MarketingOverview() {
     return <span className={Math.abs(c) < 0.5 ? '' : good ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>{c > 0 ? '+' : ''}{c.toFixed(0)}% on the period before</span>
   }
   const totalSpend = d?.byPlatform?.reduce((a, p) => a + p.spend, 0) || 0
+  const ao = d?.adOrders || { count: 0, list: [] }
+  const pixelGap = d?.display?.result === 'purchase' && !t?.purchases && ao.count > 0
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
@@ -45,10 +47,18 @@ export default function MarketingOverview() {
           <StatCard label="Reach" value={t.reach == null ? '—' : compact(t.reach)} sub={t.reach == null ? (d.reachError ? 'Meta didn\'t answer: try Refresh' : 'not available') : `people · seen ${ratio(t.frequency)} times each`} />
           <StatCard label="Impressions" value={compact(t.impressions)} sub={`CPM ${money(t.cpm, { digits: 2 })}`} />
           <StatCard label="Clicks" value={compact(t.clicks)} sub={`CTR ${pct(t.ctr)} · CPC ${money(t.cpc, { digits: 2 })}`} />
-          <StatCard label={d.display.resultLabel} value={num(t.results)} tone="green" sub={t.results ? `${money(t.costPerResult, { digits: 2 })} each` : delta(t.results, d.previous.results)} />
-          <StatCard label="Cost per order" value={d.orders.costPerOrder == null ? '—' : money(d.orders.costPerOrder)} tone="orange"
-            sub={`${d.orders.count} order${d.orders.count === 1 ? '' : 's'} from ${d.orders.channels.join(' + ') || 'no channel'} in the CRM`} />
+          <StatCard label={`${d.display.resultLabel} (Meta)`} value={num(t.results)} sub={t.results ? `${money(t.costPerResult, { digits: 2 })} each` : 'none reported by Meta'} />
+          <StatCard label="Website orders from ads" value={num(ao.count)} tone="green"
+            sub={ao.count ? `${shopMoney(ao.revenue, ao.currency)} sales · ${money(ao.costPerOrder)} each${ao.roas != null ? ` · ${ao.roas.toFixed(1)}× spend` : ''}` : 'none in this period (Shopify)'} />
         </div>
+
+        {pixelGap && (
+          <div className="flex gap-3 rounded-xl border border-amber-300/70 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700/50 dark:bg-amber-950/30 dark:text-amber-200">
+            <AlertTriangle size={18} className="mt-0.5 flex-shrink-0" />
+            <p>Shopify shows <b>{ao.count} order{ao.count === 1 ? '' : 's'}</b> from these ads, but Meta received <b>no purchases</b> from the website: the pixel sends product views and add-to-carts, not the purchase. So Meta can't optimise the sales campaigns for buyers.
+              Fix it in Shopify › <b>Facebook &amp; Instagram</b> app › Settings › <b>Data sharing</b>: set it to <b>Maximum</b>, then check Meta Events Manager shows <b>Purchase</b> after the next order. Until then, the website orders here are counted from Shopify.</p>
+          </div>
+        )}
 
         {/* Facebook against Instagram */}
         <section className="card p-4 sm:p-5">
@@ -112,7 +122,7 @@ export default function MarketingOverview() {
                       <span className="block truncate font-semibold text-ink">{c.name}</span>
                       <span className="flex items-center gap-2 text-xs text-muted"><StatusBadge status={c.status} />{objectiveName(c.objective)}</span>
                     </span>
-                    <span className="w-24 text-right text-xs text-muted"><span className="block font-semibold tabular-nums text-ink">{num(c.results)}</span>{d.display.resultLabel.toLowerCase()}</span>
+                    <span className="w-24 text-right text-xs text-muted"><span className="block font-semibold tabular-nums text-ink">{num(c.shopOrders)}</span>website order{c.shopOrders === 1 ? '' : 's'}</span>
                     <span className="w-28 text-right font-semibold tabular-nums text-ink">{money(c.spend)}</span>
                   </Link>
                 </li>
@@ -121,9 +131,14 @@ export default function MarketingOverview() {
           ) : <p className="py-6 text-center text-sm text-muted">No campaign spent in this period.</p>}
         </section>
 
+        <AdOrders ao={ao} search={search} />
+
         <div className="space-y-1">
           <FreshnessLine freshness={d.freshness} display={d.display} />
-          <p className="text-xs text-faint">Reach is counted by Meta for the whole period (someone who saw ads on several days counts once), so it is not the sum of the days or of the platforms. Cost per order is the spend divided by the CRM's orders from those channels; Meta's own {d.display.resultLabel.toLowerCase()} are counted separately.</p>
+          <p className="text-xs text-faint">Reach is counted by Meta for the whole period (someone who saw ads on several days counts once), so it is not the sum of the days or of the platforms.
+            Website orders from ads are Shopify orders whose visit came from one of these ads (cancelled ones left out), whatever the pixel sent Meta.
+            {d.orders.count > 0 && ` All ${d.orders.channels.join(' + ')} orders in the CRM: ${d.orders.count}, ${money(d.orders.costPerOrder)} of spend each.`}
+            {ao.count > 0 && ao.roas == null && ' Set the PKR rate in Meta settings to see sales against spend.'}</p>
         </div>
       </>}
     </div>

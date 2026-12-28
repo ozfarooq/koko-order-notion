@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { Target } from 'lucide-react'
 import { getMarketingCampaigns } from '../../data/storage'
 import { PageHeader, SkeletonRows, EmptyState, Segmented } from '../../ui/kit'
-import { useMarketingFilters, Filters, RefreshButton, FreshnessLine, moneyFor, num, pct, ratio, StatusBadge, objectiveName } from './shared'
+import { useMarketingFilters, Filters, RefreshButton, FreshnessLine, moneyFor, num, pct, ratio, StatusBadge, objectiveName, shopMoney } from './shared'
 
 const STATUSES = [{ value: '', label: 'All' }, { value: 'active', label: 'Active' }, { value: 'paused', label: 'Paused' }, { value: 'issues', label: 'Needs a look' }]
 
@@ -51,7 +51,7 @@ export default function MarketingCampaigns() {
                   <div><dt className="text-muted">{d.display.resultLabel}</dt><dd className="tabular-nums text-ink">{num(c.results)}</dd></div>
                   <div><dt className="text-muted">Clicks</dt><dd className="tabular-nums text-ink">{num(c.clicks)}</dd></div>
                   <div><dt className="text-muted">CTR</dt><dd className="tabular-nums text-ink">{pct(c.ctr)}</dd></div>
-                  <div><dt className="text-muted">Per result</dt><dd className="tabular-nums text-ink">{c.results ? money(c.costPerResult, { digits: 2 }) : '—'}</dd></div>
+                  <div><dt className="text-muted">Web orders</dt><dd className="font-semibold tabular-nums text-ink">{num(c.shopOrders)}{c.shopOrders ? <span className="font-normal text-muted"> · {shopMoney(c.shopRevenue)}</span> : null}</dd></div>
                 </dl>
               </Link>
             </li>
@@ -59,7 +59,7 @@ export default function MarketingCampaigns() {
         </ul>
 
         <div className="card hidden overflow-x-auto md:block">
-          <table className="w-full min-w-[1000px] text-sm">
+          <table className="w-full min-w-[1080px] text-sm">
             <thead className="border-b border-line bg-subtle/60 text-left text-[11px] uppercase tracking-wider text-muted">
               <tr>
                 <th className="px-3 py-2.5 font-semibold">Campaign</th>
@@ -73,6 +73,7 @@ export default function MarketingCampaigns() {
                 <th className="px-3 py-2.5 text-right font-semibold">CPM</th>
                 <th className="px-3 py-2.5 text-right font-semibold">{d.display.resultLabel}</th>
                 <th className="px-3 py-2.5 text-right font-semibold">Per result</th>
+                <th className="px-3 py-2.5 text-right font-semibold" title="Shopify orders that came from this campaign's ads">Web orders</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -92,6 +93,7 @@ export default function MarketingCampaigns() {
                   <td className="px-3 py-2.5 text-right tabular-nums">{money(c.cpm, { digits: 2 })}</td>
                   <td className="px-3 py-2.5 text-right tabular-nums">{num(c.results)}</td>
                   <td className="px-3 py-2.5 text-right tabular-nums">{c.results ? money(c.costPerResult, { digits: 2 }) : '—'}</td>
+                  <td className="px-3 py-2.5 text-right tabular-nums"><span className="font-semibold text-ink">{num(c.shopOrders)}</span>{c.shopOrders ? <span className="block text-[11px] text-muted">{shopMoney(c.shopRevenue)}</span> : null}</td>
                 </tr>
               ))}
             </tbody>

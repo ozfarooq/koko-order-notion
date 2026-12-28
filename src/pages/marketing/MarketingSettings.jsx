@@ -4,8 +4,8 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Settings2, KeyRound, CheckCircle2, AlertTriangle, Loader2, Activity, Trash2, ListChecks } from 'lucide-react'
-import { getMarketingSettings, saveMarketingSettings, setMarketingToken, removeMarketingToken, getMetaAdAccounts, chooseMetaAdAccounts, testMarketing } from '../../data/storage'
+import { Settings2, KeyRound, CheckCircle2, AlertTriangle, Loader2, Activity, Trash2, ListChecks, Radar } from 'lucide-react'
+import { getMarketingSettings, saveMarketingSettings, setMarketingToken, removeMarketingToken, getMetaAdAccounts, chooseMetaAdAccounts, testMarketing, checkMetaPixel } from '../../data/storage'
 import { PageHeader, SkeletonRows, Field } from '../../ui/kit'
 import { confirmDialog } from '../../ui/dialog'
 import { RefreshButton, when } from './shared'
@@ -24,6 +24,7 @@ export default function MarketingSettings() {
       {!d ? <SkeletonRows rows={6} /> : <>
         <Connection d={d} onChange={setD} />
         {d.connected && d.tokenReadable && <Accounts d={d} onChange={setD} />}
+        {d.connected && d.tokenReadable && d.accounts.some((a) => a.enabled) && <PixelCheck />}
         <Options d={d} onChange={setD} />
         {d.connected && <SyncLog d={d} reload={load} />}
         <HowTo />
@@ -136,6 +137,58 @@ function Accounts({ d, onChange }) {
           ))}
         </ul>
       ) : <p className="text-sm text-muted">No ad account picked. Choose from Meta.</p>}
+    </section>
+  )
+}
+
+// What each pixel received, and which pixel the active ad sets optimise for
+const FUNNEL = ['PageView', 'ViewContent', 'AddToCart', 'InitiateCheckout', 'AddPaymentInfo', 'Purchase']
+function PixelCheck() {
+  const [r, setR] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const run = async () => { setBusy(true); setR(null); try { setR(await checkMetaPixel()) } catch (e) { setR({ error: e.message }) } finally { setBusy(false) } }
+  return (
+    <section className="card space-y-3 p-4 sm:p-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <h2 className="font-display text-lg font-semibold text-ink">Pixel check</h2>
+          <p className="text-xs text-muted">What the website sent Meta in the last 7 days, and which pixel the active ad sets look at. Sales campaigns need Purchase events.</p>
+        </div>
+        <button className="btn-secondary" onClick={run} disabled={busy}>{busy ? <Loader2 size={15} className="animate-spin" /> : <Radar size={15} />}{busy ? 'Checking…' : 'Check the pixel'}</button>
+      </div>
+      {r?.error && <p className="text-sm text-rose-600">{r.error}</p>}
+      {r?.accounts?.map((a) => (
+        <div key={a.accountId} className="space-y-2">
+          {a.error && <p className="text-xs text-rose-600">{a.name}: {a.error}</p>}
+          {!a.pixels.length && !a.error && <p className="text-sm text-muted">{a.name}: no pixel found on this ad account.</p>}
+          {a.pixels.map((p) => {
+            const ev = p.events || {}
+            const shopping = (ev.AddToCart || 0) + (ev.InitiateCheckout || 0)
+            const verdict = p.error ? null
+              : !Object.keys(ev).length ? ['rose', 'Nothing received in 7 days.']
+              : !ev.Purchase && shopping ? ['amber', 'Shopping events arrive but no Purchase: Meta never hears about the sales.']
+              : ev.Purchase ? ['emerald', `${ev.Purchase} purchase${ev.Purchase === 1 ? '' : 's'} received.`] : null
+            const tone = { rose: 'text-rose-600', amber: 'text-amber-700 dark:text-amber-300', emerald: 'text-emerald-700 dark:text-emerald-300' }
+            return (
+              <div key={p.id} className="rounded-lg border border-line p-3 text-sm">
+                <p className="font-semibold text-ink">{p.name || 'Pixel'} <span className="font-mono text-xs font-normal text-muted">{p.id}</span></p>
+                <p className="text-xs text-muted">Last event {p.lastFired ? when(p.lastFired) : 'unknown'}{p.unavailable ? ' · unavailable' : ''}</p>
+                {p.usedBy.length > 0
+                  ? <p className="mt-1 text-xs text-ink-soft">Used by {p.usedBy.length} active ad set{p.usedBy.length === 1 ? '' : 's'}: {p.usedBy.map((u) => `${u.adset}${u.event ? ` (${u.event.toLowerCase().replace(/_/g, ' ')})` : ''}`).join(', ')}</p>
+                  : <p className="mt-1 text-xs text-muted">No active ad set optimises for this pixel.</p>}
+                {p.error ? <p className="mt-1 text-xs text-rose-600">{p.error}</p> : (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {[...FUNNEL, ...Object.keys(ev).filter((k) => !FUNNEL.includes(k))].filter((k) => FUNNEL.includes(k) || ev[k]).map((k) => (
+                      <span key={k} className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${ev[k] ? 'bg-subtle2 text-ink' : k === 'Purchase' ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300' : 'bg-subtle text-faint'}`}>{k} {(ev[k] || 0).toLocaleString()}</span>
+                    ))}
+                  </div>
+                )}
+                {verdict && <p className={`mt-2 text-xs font-semibold ${tone[verdict[0]]}`}>{verdict[1]}</p>}
+              </div>
+            )
+          })}
+        </div>
+      ))}
     </section>
   )
 }

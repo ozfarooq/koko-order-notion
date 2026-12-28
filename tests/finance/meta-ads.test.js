@@ -107,3 +107,12 @@ test('Graph errors are not retried when asking again cannot help', async () => {
     assert.equal(g.calls.length, 1)
   } finally { g.restore() }
 })
+
+test("pixel stats: Meta's hourly buckets added up per event", () => {
+  const c = meta.sumPixelStats({ data: [
+    { start_time: '2031-03-01T10:00:00+0000', aggregation: 'event', data: [{ value: 'PageView', count: 120 }, { value: 'AddToCart', count: 4 }] },
+    { start_time: '2031-03-01T11:00:00+0000', aggregation: 'event', data: [{ value: 'PageView', count: 80 }, { value: 'InitiateCheckout', count: 1 }] },
+  ] })
+  assert.deepEqual(c, { PageView: 200, AddToCart: 4, InitiateCheckout: 1 })
+  assert.deepEqual(meta.sumPixelStats({}), {})
+})
