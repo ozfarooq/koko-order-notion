@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { toast } from 'sonner'
 import {
   Boxes, Plus, Camera, Scissors, Store, Search, X, Shirt, Minus, Trash2, AlertTriangle, PackageCheck, Warehouse, History,
-  ShoppingBag, LayoutGrid, Undo2, ChevronDown,
+  ShoppingBag, LayoutGrid, Undo2, ChevronDown, ChevronLeft, ChevronRight,
 } from 'lucide-react'
 import {
   getInventory, getStockPieces, addStockPieces, updateStockPiece, moveStockPieces, getStockHistory, deleteStockPiece,
@@ -12,7 +12,7 @@ import {
   STOCK_SIZES, STOCK_STATUS_OPTIONS,
 } from '../../data/storage'
 import { useAuth } from '../../auth/AuthContext'
-import { PageHeader, StatCard, Modal, Field, Segmented, EmptyState, SkeletonRows, SkeletonCards, ErrorBanner, fmtDate } from '../../ui/kit'
+import { PageHeader, StatCard, Modal, Portal, Field, Segmented, EmptyState, SkeletonRows, SkeletonCards, ErrorBanner, fmtDate } from '../../ui/kit'
 import { ease, listParent, listItem } from '../../ui/motion'
 import ProductPicker from '../orders/ProductPicker'
 import { confirmDialog } from '../../ui/dialog'
@@ -48,6 +48,82 @@ function Thumb({ src, className = 'h-14 w-11' }) {
     <div className={`flex-shrink-0 overflow-hidden rounded-lg bg-subtle2 ${className}`}>
       {src ? <img src={src} alt="" loading="lazy" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-faint"><Shirt size={16} /></div>}
     </div>
+  )
+}
+
+// Shopify's CDN resizes on request; other links are left as they are
+const sized = (u, w) => (u?.includes('cdn.shopify.com') ? `${u}${u.includes('?') ? '&' : '?'}width=${w}` : u)
+const PEEK_W = 320, PEEK_H = Math.round(PEEK_W * 4 / 3) + 44, GAP = 12
+
+// A thumbnail that shows the outfit large on hover, with its other photos left and right (mouse only;
+// on touch screens the row opens as before)
+function PhotoPeek({ photos, name, className }) {
+  const list = (photos || []).filter(Boolean)
+  const [box, setBox] = useState(null)
+  const [i, setI] = useState(0)
+  const timer = useRef()
+  const show = (e) => {
+    if (!list.length || !window.matchMedia('(hover: hover)').matches) return
+    clearTimeout(timer.current)
+    const r = e.currentTarget.getBoundingClientRect()
+    timer.current = setTimeout(() => setBox(r), 120)
+  }
+  const stay = () => clearTimeout(timer.current)
+  const hide = () => { clearTimeout(timer.current); timer.current = setTimeout(() => { setBox(null); setI(0) }, 150) }
+  const step = (d) => setI((x) => (x + d + list.length) % list.length)
+  useEffect(() => () => clearTimeout(timer.current), [])
+  useEffect(() => {
+    if (!box) return
+    const off = () => { setBox(null); setI(0) }
+    const key = (e) => { if (e.key === 'ArrowRight') step(1); else if (e.key === 'ArrowLeft') step(-1); else if (e.key === 'Escape') off() }
+    window.addEventListener('scroll', off, true)
+    window.addEventListener('keydown', key)
+    return () => { window.removeEventListener('scroll', off, true); window.removeEventListener('keydown', key) }
+  }, [box]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  let pos = null
+  if (box) {
+    const right = box.right + GAP + PEEK_W <= window.innerWidth - GAP
+    pos = {
+      left: right ? box.right + GAP : Math.max(GAP, box.left - GAP - PEEK_W),
+      top: Math.min(Math.max(GAP, box.top + box.height / 2 - PEEK_H / 2), window.innerHeight - PEEK_H - GAP),
+    }
+  }
+
+  return (
+    <>
+      <div onMouseEnter={show} onMouseLeave={hide}><Thumb src={sized(list[0], 120)} className={className} /></div>
+      <AnimatePresence>
+        {pos && (
+          <Portal>
+            <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15, ease }}
+              style={{ ...pos, width: PEEK_W }} onMouseEnter={stay} onMouseLeave={hide} onClick={(e) => e.stopPropagation()}
+              className="fixed z-50 overflow-hidden rounded-2xl border border-line bg-surface shadow-lift">
+              <div className="relative aspect-[3/4] overflow-hidden bg-subtle2">
+                <div className="flex h-full transition-transform duration-300 ease-out motion-reduce:transition-none" style={{ transform: `translateX(-${i * 100}%)` }}>
+                  {list.map((src) => <img key={src} src={sized(src, 700)} alt={name} className="h-full w-full flex-shrink-0 object-cover object-top" />)}
+                </div>
+                {list.length > 1 && <>
+                  <button type="button" aria-label="Previous photo" onClick={() => step(-1)}
+                    className="absolute left-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-ink shadow-sm transition hover:bg-white active:scale-[0.96]"><ChevronLeft size={18} /></button>
+                  <button type="button" aria-label="Next photo" onClick={() => step(1)}
+                    className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-ink shadow-sm transition hover:bg-white active:scale-[0.96]"><ChevronRight size={18} /></button>
+                </>}
+              </div>
+              <div className="flex h-11 items-center justify-between gap-3 px-3.5">
+                <p className="truncate text-sm font-medium text-ink">{name}</p>
+                {list.length > 1 && (
+                  <div className="flex flex-shrink-0 items-center gap-1.5">
+                    {list.map((src, n) => <button key={src} type="button" aria-label={`Photo ${n + 1}`} onClick={() => setI(n)}
+                      className={`h-1.5 rounded-full transition-all ${n === i ? 'w-4 bg-accent' : 'w-1.5 bg-line hover:bg-faint'}`} />)}
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          </Portal>
+        )}
+      </AnimatePresence>
+    </>
   )
 }
 
@@ -485,7 +561,7 @@ function PieceRows({ pieces, canWrite, canSell, onOpen, actions, empty }) {
               className={`flex cursor-pointer flex-wrap items-center gap-3 px-3 py-2.5 transition hover:bg-subtle/60 sm:flex-nowrap sm:px-4 ${picked.has(p.id) ? 'bg-plum-50/50 dark:bg-plum-900/10' : ''}`}>
               {canWrite && <input type="checkbox" className="h-4 w-4 flex-shrink-0 accent-[#7B2D45] disabled:opacity-30" disabled={!selectable} checked={picked.has(p.id)}
                 onClick={(e) => e.stopPropagation()} onChange={() => toggle(p.id)} aria-label={`Select ${p.product} ${p.size}`} />}
-              <Thumb src={p.imageUrl} className="h-12 w-9" />
+              <PhotoPeek photos={p.images?.length ? p.images : [p.imageUrl]} name={p.product} className="h-12 w-9" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-ink">{p.product} <span className="font-normal text-muted">· {p.size}</span></p>
                 <p className="truncate text-xs text-faint">{[where && <span key="w">{where}</span>, p.collection, p.madeOn && `made ${fmtDate(p.madeOn, { day: 'numeric', month: 'short' })}`].filter(Boolean).reduce((a, x, i) => (i ? [...a, ' · ', x] : [x]), [])}</p>
