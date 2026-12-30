@@ -41,7 +41,7 @@ export function AuthProvider({ children }) {
   }, [])
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, can: (p) => can(user, p) }}>
+    <AuthContext.Provider value={{ user, login, logout, refresh: async () => { const u = await getMe(); setUser(u); return u }, can: (p) => can(user, p) }}>
       {children}
     </AuthContext.Provider>
   )

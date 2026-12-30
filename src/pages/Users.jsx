@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Users as UsersIcon, UserPlus, RefreshCw, Pencil, X, Save, ShieldCheck, Plus, Lock, Trash2 } from 'lucide-react'
-import { getUsers, addUser, updateUser, deleteUser, getResellers, getRoles, addRole, updateRole, deleteRole } from '../data/storage'
+import { Users as UsersIcon, UserPlus, RefreshCw, Pencil, X, Save, ShieldCheck, Plus, Lock, Trash2, KeyRound, Copy, Mail } from 'lucide-react'
+import { getUsers, addUser, updateUser, deleteUser, sendTempPassword, getResellers, getRoles, addRole, updateRole, deleteRole } from '../data/storage'
 import { useAuth } from '../auth/AuthContext'
 import { toast } from 'sonner'
 import { PageHeader, Portal, Modal, Field, Segmented } from '../ui/kit'
@@ -9,14 +9,46 @@ import { confirmDialog } from '../ui/dialog'
 
 const fmtWhen = (d) => (d ? new Date(d).toLocaleString('en-PK', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Never')
 
-const EMPTY = { name: '', username: '', email: '', phone: '', role: 'staff', resellerId: '', password: '' }
+const EMPTY = { name: '', username: '', email: '', phone: '', role: 'staff', resellerId: '' }
+
+// After a temporary password is made: emailed (say where), or shown once to pass on when email didn't go
+function Issued({ issued, onDone }) {
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(`Username: ${issued.username}\nTemporary password: ${issued.tempPassword}`); toast.success('Copied') }
+    catch { toast.error('Copy failed: select the text instead') }
+  }
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-2 text-ink"><KeyRound size={18} className="text-accent" /><h2 className="text-lg font-bold">Sign-in details for {issued.name}</h2></div>
+      <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">The email didn't go ({issued.reason}). Pass these on yourself; they are shown only now.</p>
+      <div className="rounded-xl border border-line bg-subtle px-4 py-3 text-sm">
+        <p className="text-muted">Username: <b className="select-all text-ink">{issued.username}</b></p>
+        <p className="mt-1 text-muted">Temporary password: <b className="select-all font-mono text-base text-ink">{issued.tempPassword}</b></p>
+      </div>
+      <p className="text-xs text-faint">It works for 72 hours. At the first sign-in they choose their own password.</p>
+      <div className="flex justify-end gap-2">
+        <button type="button" className="btn-secondary" onClick={copy}><Copy size={14} />Copy</button>
+        <button type="button" className="btn-primary" onClick={onDone}>Done</button>
+      </div>
+    </div>
+  )
+}
 
 function UserModal({ user, me, roles, resellers, onClose, onSaved, onDeleted }) {
   const isNew = !user
-  const [form, setForm] = useState(isNew ? EMPTY : { ...EMPTY, ...user, resellerId: user.resellerId || '', password: '' })
+  const [form, setForm] = useState(isNew ? EMPTY : { ...EMPTY, ...user, resellerId: user.resellerId || '' })
   const [error, setError] = useState(null)
   const [saving, setSaving] = useState(false)
+  const [issued, setIssued] = useState(null)
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }))
+
+  // The server emails the temporary password; when it couldn't, show it here once
+  const afterTemp = (saved) => {
+    const { invite, ...u } = saved
+    onSaved(u)
+    if (invite?.emailed) { toast.success(`Temporary password emailed to ${invite.to}`); onClose() }
+    else setIssued({ name: u.name, username: u.username, tempPassword: invite?.tempPassword, reason: invite?.reason || 'email failed' })
+  }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -25,18 +57,20 @@ function UserModal({ user, me, roles, resellers, onClose, onSaved, onDeleted }) 
     const payload = {
       name: form.name, email: form.email, phone: form.phone, role: form.role,
       resellerId: form.role === 'reseller' ? Number(form.resellerId) || null : null,
-      ...(form.password ? { password: form.password } : {}),
     }
     try {
-      const saved = isNew ? await addUser({ ...payload, username: form.username }) : await updateUser(user.id, payload)
-      onSaved(saved)
-      toast.success(isNew ? `${saved.name} added` : 'User saved')
-      onClose()
+      if (isNew) afterTemp(await addUser({ ...payload, username: form.username }))
+      else { onSaved(await updateUser(user.id, payload)); toast.success('User saved'); onClose() }
     } catch (err) {
       setError(err.message)
     } finally {
       setSaving(false)
     }
+  }
+  const newTemp = async () => {
+    if (!await confirmDialog(`Email ${user.name} a new temporary password?\nTheir current password stops working and they are signed out everywhere. At the next sign-in they choose their own.`, { confirmLabel: 'Send' })) return
+    setError(null)
+    try { afterTemp(await sendTempPassword(user.id)) } catch (err) { setError(err.message) }
   }
   const remove = async () => {
     if (!await confirmDialog(`Delete ${user.name}?
@@ -46,7 +80,10 @@ They can't sign in again and leave this list; the username is freed. Orders and 
   }
 
   return (
-    <Portal><div className="fixed inset-0 z-50 flex justify-center overflow-y-auto overscroll-contain bg-black/40 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]" onMouseDown={onClose}>
+    <Portal><div className="fixed inset-0 z-50 flex justify-center overflow-y-auto overscroll-contain bg-black/40 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]" onMouseDown={issued ? undefined : onClose}>
+      {issued ? (
+        <div className="card m-auto w-full max-w-lg p-6" onMouseDown={(e) => e.stopPropagation()}><Issued issued={issued} onDone={onClose} /></div>
+      ) : (
       <form className="card m-auto w-full max-w-lg p-6 space-y-4" onMouseDown={(e) => e.stopPropagation()} onSubmit={handleSubmit}>
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-ink">{isNew ? 'Add User' : `Edit ${user.name}`}</h2>
@@ -63,18 +100,15 @@ They can't sign in again and leave this list; the username is freed. Orders and 
             <input className="input" value={form.username} onChange={set('username')} disabled={!isNew} required autoComplete="off" />
           </div>
           <div>
-            <label className="label">{isNew ? 'Password' : 'New password'}</label>
-            <input className="input" type="password" value={form.password} onChange={set('password')} required={isNew}
-                   placeholder={isNew ? '' : 'Leave blank to keep'} autoComplete="new-password" />
-            <p className="mt-1 text-[11px] text-faint">At least 10 characters, not a common password or the username.{isNew ? '' : ' Setting one signs this person out everywhere.'}</p>
-          </div>
-          <div>
-            <label className="label">Email</label>
-            <input className="input" type="email" value={form.email} onChange={set('email')} />
-          </div>
-          <div>
             <label className="label">Phone</label>
             <input className="input" value={form.phone} onChange={set('phone')} />
+          </div>
+          <div className="col-span-2">
+            <label className="label">Email</label>
+            <input className="input" type="email" value={form.email} onChange={set('email')} required autoComplete="off" />
+            <p className="mt-1 text-[11px] text-faint">
+              {isNew ? 'A temporary password is emailed here. At the first sign-in they choose their own.' : 'Password reset links are sent here.'}
+            </p>
           </div>
           <div className="col-span-2">
             <label className="label">Role</label>
@@ -93,6 +127,12 @@ They can't sign in again and leave this list; the username is freed. Orders and 
               <p className="mt-1 text-[11px] text-faint">This login will only see this reseller's stock.</p>
             </div>
           )}
+          {!isNew && user.id !== me?.id && (
+            <div className="col-span-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line px-3 py-2.5">
+              <p className="text-xs text-muted">{user.mustChangePassword ? 'Waiting for their first sign-in with the temporary password.' : 'Forgotten password? They can use "Forgot password?" on the sign-in page, or:'}</p>
+              <button type="button" className="btn-secondary px-2.5 py-1 text-xs" onClick={newTemp}><Mail size={13} />Email a new temporary password</button>
+            </div>
+          )}
         </div>
 
         {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
@@ -100,9 +140,10 @@ They can't sign in again and leave this list; the username is freed. Orders and 
         <div className="flex justify-end gap-2">
           {!isNew && user.id !== me?.id && <button type="button" className="btn-secondary mr-auto text-rose-600" onClick={remove}><Trash2 size={14} />Delete user</button>}
           <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn-primary" disabled={saving}><Save size={14} />{saving ? 'Saving…' : 'Save'}</button>
+          <button type="submit" className="btn-primary" disabled={saving}><Save size={14} />{saving ? 'Saving…' : isNew ? 'Add and email' : 'Save'}</button>
         </div>
       </form>
+      )}
     </div></Portal>
   )
 }
@@ -340,9 +381,11 @@ export default function Users() {
                 <td className="px-4 py-3 text-xs text-muted">{u.email}<p>{u.phone}</p></td>
                 <td className="px-4 py-3 text-xs text-muted">{fmtWhen(u.lastLoginAt)}</td>
                 <td className="px-4 py-3">
-                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${u.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-subtle2 text-muted'}`}>
-                    {u.isActive ? 'Active' : 'Disabled'}
+                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${!u.isActive ? 'bg-subtle2 text-muted' : u.mustChangePassword ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}
+                    title={u.isActive && u.mustChangePassword ? 'Has a temporary password and hasn\'t chosen their own yet' : undefined}>
+                    {!u.isActive ? 'Disabled' : u.mustChangePassword ? 'Invited' : 'Active'}
                   </span>
+                  {u.isActive && !u.email && <p className="mt-1 text-[11px] text-amber-700">No email: add one</p>}
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex justify-end gap-1">

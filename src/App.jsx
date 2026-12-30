@@ -83,6 +83,7 @@ function ProtectedRoute({ children }) {
   const location = useLocation()
   if (user === undefined) return <Spinner full />
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  if (user.mustChangePassword) return <Navigate to="/login" replace />   // chooses their own password there first
   return children
 }
 
@@ -159,6 +160,7 @@ export default function App() {
           <Suspense fallback={<Spinner full />}>
             <Routes>
               <Route path="/login" element={<Login />} />
+              <Route path="/reset-password" element={<Login />} />
               <Route path="/board" element={<BoardReadOnly />} />
               <Route path="/t/:token" element={<TrackOrder />} />
               <Route element={<ProtectedRoute><Layout /></ProtectedRoute>}>

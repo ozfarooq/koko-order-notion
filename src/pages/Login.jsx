@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useLocation, Navigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { Eye, EyeOff, ArrowRight, ClipboardList, Scissors, Truck, BookOpen } from 'lucide-react'
+import { Eye, EyeOff, ArrowRight, ArrowLeft, ClipboardList, Scissors, Truck, BookOpen, MailCheck, KeyRound } from 'lucide-react'
 import { useAuth, homeFor } from '../auth/AuthContext'
-import { getLookbook } from '../data/storage'
+import { getLookbook, forgotPassword, resetPassword, changePassword } from '../data/storage'
 import { LOOKBOOK } from '../data/lookbook'
 import { GalleryCanvas } from './login/GalleryCanvas'
 import { ease } from '../ui/motion'
@@ -35,10 +35,116 @@ function Reveal({ as = 'p', text, by = 'word', delay = 0, className = '' }) {
 const seq = { hidden: {}, show: { transition: { staggerChildren: 0.09, delayChildren: 0.1 } } }
 const rise = { hidden: { opacity: 0, y: 14 }, show: { opacity: 1, y: 0, transition: { duration: 0.6, ease } } }
 
+function PasswordInput({ id, label, value, onChange, autoComplete, autoFocus }) {
+  const [show, setShow] = useState(false)
+  return (
+    <div>
+      <label className="label" htmlFor={id}>{label}</label>
+      <div className="relative">
+        <input id={id} className="input h-12 rounded-xl pr-11" type={show ? 'text' : 'password'} autoComplete={autoComplete} autoFocus={autoFocus}
+          value={value} onChange={(e) => onChange(e.target.value)} />
+        <button type="button" onClick={() => setShow((s) => !s)} className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-faint transition hover:text-ink" aria-label={show ? 'Hide password' : 'Show password'}>
+          {show ? <EyeOff size={16} /> : <Eye size={16} />}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+const RULE = 'At least 10 characters, not a common password or your username.'
+
+// The other states of the sign-in card: forgot password, link sent, first sign-in (choose your password), reset
+function AccountForm({ mode, setMode, tempPassword, token, onPasswordSet, onSignOut }) {
+  const [identifier, setIdentifier] = useState('')
+  const [current, setCurrent] = useState(tempPassword || '')
+  const [next, setNext] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const mismatch = confirm && next !== confirm
+
+  const run = async (e, fn) => {
+    e.preventDefault()
+    if (mismatch) return
+    setBusy(true)
+    setError('')
+    try { await fn() } catch (err) { setError(err.message || 'Something went wrong') } finally { setBusy(false) }
+  }
+  const back = <button type="button" onClick={() => setMode('signin')} className="inline-flex items-center gap-1.5 text-sm font-semibold text-accent hover:underline"><ArrowLeft size={14} />Back to sign-in</button>
+  const err = error && <p className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{error}</p>
+  const title = (t, sub) => <div><h1 className="text-[2.1rem] leading-tight text-ink">{t}</h1>{sub && <p className="mt-2 text-sm text-muted">{sub}</p>}</div>
+  const submit = (label, disabled) => (
+    <button type="submit" disabled={busy || disabled} className="btn-primary h-12 w-full rounded-xl text-[15px]">
+      {busy && <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />}{label}
+    </button>
+  )
+
+  if (mode === 'forgot') return (
+    <form onSubmit={(e) => run(e, async () => { await forgotPassword(identifier); setMode('sent') })} className="glass w-full max-w-md space-y-5 p-6 sm:p-8">
+      {title('Forgot password', "Enter your username or email. We'll email you a link to choose a new password.")}
+      <div>
+        <label className="label" htmlFor="identifier">Username or email</label>
+        <input id="identifier" className="input h-12 rounded-xl" autoFocus autoCapitalize="none" autoComplete="username" value={identifier} onChange={(e) => setIdentifier(e.target.value)} />
+      </div>
+      {err}
+      {submit('Email me a link', !identifier.trim())}
+      {back}
+    </form>
+  )
+  if (mode === 'sent') return (
+    <div className="glass w-full max-w-md space-y-5 p-6 sm:p-8">
+      <MailCheck size={28} className="text-accent" />
+      {title('Check your email', 'If that login has an email address, a link to choose a new password is on its way. It works once, for an hour. Nothing there? Check spam, or ask the owner.')}
+      {back}
+    </div>
+  )
+  if (mode === 'set') return (
+    <form onSubmit={(e) => run(e, async () => { await changePassword(current, next); await onPasswordSet() })} className="glass w-full max-w-md space-y-5 p-6 sm:p-8">
+      <KeyRound size={28} className="text-accent" />
+      {title('Choose your password', 'You signed in with a temporary password. Choose your own to continue.')}
+      {!tempPassword && <PasswordInput id="current" label="Temporary password (from the email)" value={current} onChange={setCurrent} autoComplete="current-password" autoFocus />}
+      <PasswordInput id="new" label="New password" value={next} onChange={setNext} autoComplete="new-password" autoFocus={!!tempPassword} />
+      <div>
+        <PasswordInput id="confirm" label="Type it again" value={confirm} onChange={setConfirm} autoComplete="new-password" />
+        <p className={`mt-1 text-[11px] ${mismatch ? 'text-rose-600' : 'text-faint'}`}>{mismatch ? "The two passwords don't match" : RULE}</p>
+      </div>
+      {err}
+      {submit('Save and continue', !current || !next || !confirm)}
+      <button type="button" onClick={onSignOut} className="inline-flex items-center gap-1.5 text-sm font-semibold text-accent hover:underline"><ArrowLeft size={14} />Sign out</button>
+    </form>
+  )
+  if (mode === 'reset') return (
+    <form onSubmit={(e) => run(e, async () => { await resetPassword(token, next); setMode('resetDone') })} className="glass w-full max-w-md space-y-5 p-6 sm:p-8">
+      <KeyRound size={28} className="text-accent" />
+      {title('Choose a new password', token ? null : 'This link is incomplete. Ask for a new one.')}
+      <PasswordInput id="new" label="New password" value={next} onChange={setNext} autoComplete="new-password" autoFocus />
+      <div>
+        <PasswordInput id="confirm" label="Type it again" value={confirm} onChange={setConfirm} autoComplete="new-password" />
+        <p className={`mt-1 text-[11px] ${mismatch ? 'text-rose-600' : 'text-faint'}`}>{mismatch ? "The two passwords don't match" : RULE}</p>
+      </div>
+      {err}
+      {submit('Save password', !token || !next || !confirm)}
+      <button type="button" onClick={() => setMode('forgot')} className="text-sm font-semibold text-accent hover:underline">Send a new link</button>
+    </form>
+  )
+  // resetDone
+  return (
+    <div className="glass w-full max-w-md space-y-5 p-6 sm:p-8">
+      <KeyRound size={28} className="text-accent" />
+      {title('Password changed', 'Sign in with your new password. You were signed out on every other device.')}
+      {back}
+    </div>
+  )
+}
+
 export default function Login() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { user, login } = useAuth()
+  const { user, login, logout, refresh } = useAuth()
+  // /reset-password?token=… opens on "choose a new password"
+  const resetToken = location.pathname === '/reset-password' ? new URLSearchParams(location.search).get('token') || '' : null
+  const [mode, setMode] = useState(resetToken !== null ? 'reset' : 'signin')   // signin | forgot | sent | set | reset | resetDone
+  const [tempPassword, setTempPassword] = useState('')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [show, setShow] = useState(false)
@@ -54,6 +160,8 @@ export default function Login() {
     setError('')
     try {
       const u = await login(username, password)
+      // A temporary password: choose their own before anything else opens
+      if (u.mustChangePassword) { setTempPassword(password); setPassword(''); setMode('set'); setLoading(false); return }
       // Back to the page they were trying to open, unless their role can't use it
       const from = location.state?.from
       navigate(u.role !== 'reseller' && from && !['/login', '/'].includes(from) ? from : homeFor(u), { replace: true })
@@ -63,7 +171,9 @@ export default function Login() {
     }
   }
 
-  if (user) return <Navigate to={homeFor(user)} replace />
+  const passwordSet = async () => { const u = await refresh(); navigate(homeFor(u), { replace: true }) }
+  if (user && !user.mustChangePassword) return <Navigate to={homeFor(user)} replace />
+  const current = user?.mustChangePassword ? 'set' : mode === 'set' ? 'signin' : mode
 
   return (
     <div className="grid min-h-[100dvh] grid-cols-[minmax(0,1fr)] bg-surface lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
@@ -86,6 +196,7 @@ export default function Login() {
         <motion.div variants={rise} className="mt-6 h-64 overflow-hidden rounded-2xl sm:h-80 lg:hidden"><GalleryCanvas items={pieces} compact /></motion.div>
 
         <div className="flex flex-1 flex-col justify-center gap-4 py-10">
+          {current !== 'signin' ? <AccountForm mode={current} setMode={setMode} tempPassword={tempPassword} token={resetToken} onPasswordSet={passwordSet} onSignOut={async () => { await logout(); setTempPassword(''); setMode('signin') }} /> : (
           <form onSubmit={handleSubmit} className="glass w-full max-w-md space-y-5 p-6 sm:p-8">
             <div>
               <p className="eyebrow flex items-center gap-2.5 text-accent">
@@ -110,6 +221,7 @@ export default function Login() {
                   {show ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
+              <button type="button" onClick={() => setMode('forgot')} className="mt-1.5 text-xs font-semibold text-accent hover:underline">Forgot password?</button>
             </motion.div>
 
             {error && (
@@ -127,6 +239,7 @@ export default function Login() {
               </button>
             </motion.div>
           </form>
+          )}
           {/* The dark tile: what's inside */}
           <motion.div variants={rise} className="tile-ink hidden w-full max-w-md items-center justify-between gap-2 px-5 py-4 sm:flex">
             {MODULES.map(([Icon, label], i) => (

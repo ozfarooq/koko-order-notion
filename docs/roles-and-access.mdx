@@ -1,0 +1,291 @@
+---
+title: Roles and access (users, roles, permissions by menu)
+status: Built in Koko CRM 2026-12-30 (migrations 040, 041); functional spec for ATELIQ
+date: 2026-12-30
+applies_to: ATELIQ, built separately in its own repo. Koko's version is the reference, not code to copy
+---
+
+# Roles and access
+
+Each brand decides who sees what. The owner creates a role (for example "Marketing"), ticks what it can open, menu
+by menu, then gives that role to a login. A login sees only the menus and pages its role allows; the server refuses
+everything else, so hiding a menu is never the only protection.
+
+The permissions follow the side menu: every menu item has a "see" permission, and items where people record or
+change things have one or more action permissions beside it. If a role can open nothing in a section, the section
+disappears from the menu.
+
+ATELIQ started as a copy of Koko, so the menu below is Koko's. Where ATELIQ's menu differs, keep the rule (one "see"
+permission per menu item, actions beside it) and adjust the list.
+
+## 1. What the owner can do
+
+| Task | Where | Notes |
+|---|---|---|
+| Create a role | Users › Roles › New role | Name, a line about what it's for, and ticks grouped by menu section |
+| Change what a role can open | Users › Roles › click the role | Applies to everyone with that role on their next click, without signing in again |
+| Delete a role | Inside the role, Delete role | Only a role the brand created, and only when no active or disabled login has it |
+| Add a login | Users › Add user | Choose the role; a reseller login also chooses its reseller |
+| Change someone's role | Users › edit the login | Signs that person out of their other devices |
+| Pause a login | Users › Disable | Can be switched back on |
+| Delete a login | Users › edit › Delete user | Permanent; see section 6 |
+
+## 2. Permissions by menu
+
+Each row is a permission. "Needs" means ticking it also ticks those (and unticking those unticks it), so a role can
+never edit what it can't see. Keys are written `area.action`.
+
+### Every day (top of the menu, no heading)
+
+| Menu item | Permission | Allows | Needs |
+|---|---|---|---|
+| Dashboard | `dashboard.view` | The dashboard: work in progress, due dates, best sellers | |
+| | `sales.money` | Revenue, payments received and amounts owed, wherever they appear (dashboard, orders, delivery, reports) | `dashboard.view` |
+| Orders | `orders.view` | The order list and each order, without amounts unless `sales.money` | |
+| | `orders.create` | New order (the button above the menu), Shopify import | `orders.view` |
+| | `orders.edit` | Edit orders, change status, record payments | `orders.view` |
+| | `orders.delete` | Delete orders | `orders.edit` |
+| Status board | uses `orders.view` | Seeing the board; moving a card needs `orders.edit` | |
+| Messages | `messages.view` | The customer message queue | `orders.view` |
+| | `messages.send` | Send or mark messages | `messages.view` |
+
+### Customers & products
+
+| Menu item | Permission | Allows | Needs |
+|---|---|---|---|
+| Customers | `customers.view` | Customer list and profiles | |
+| | `customers.edit` | Edit customer details | `customers.view` |
+| | `customers.merge` | Merge duplicate customers | `customers.edit` |
+| Catalogue | `catalogue.view` | Products and collections | |
+| | `catalogue.edit` | Edit products, collections, photos; sync from the shop | `catalogue.view` |
+| Price list | uses `catalogue.view` | | |
+| Inventory | `inventory.view` | Samples, studio stock, being made | |
+| | `inventory.edit` | Record pieces, batches, returns, damage | `inventory.view` |
+
+### Delivery
+
+| Menu item | Permission | Allows | Needs |
+|---|---|---|---|
+| Bookings | `delivery.view` | Courier bookings and tracking | `orders.view` |
+| | `delivery.book` | Book, cancel and print airway bills | `delivery.view` |
+| Overview, Courier payments | `delivery.money` | COD collected, courier payouts and fees | `delivery.view` |
+
+### Resellers
+
+| Menu item | Permission | Allows | Needs |
+|---|---|---|---|
+| Each reseller (dashboard, stock, handovers, reports, help) | `resellers.view` | Stock at each store and handovers, without prices | |
+| | `resellers.record` | Record handovers, sales and returns | `resellers.view` |
+| Statements | `resellers.money` | Prices, commission, statements and payouts | `resellers.view` |
+| Add reseller, reseller settings | `resellers.manage` | Add resellers and change their terms | `resellers.view` |
+
+### Marketing
+
+| Menu item | Permission | Allows | Needs |
+|---|---|---|---|
+| Overview, Campaigns | `marketing.view` | Ad results, campaigns, website orders matched to ads; the Refresh button | |
+| Meta settings | `marketing.settings` | Connect or disconnect the ad account, choose accounts, change settings, Pixel check | `marketing.view` |
+
+There is no separate "who can see Marketing" list in the Marketing settings: it is this tick on each role.
+
+### Finance
+
+| Menu group | Permission | Allows | Needs |
+|---|---|---|---|
+| All finance screens | `finance.view` | Overview, inbox, sales and receipts, expenses, claims, bank, month-end, tax, books, costing (read) | |
+| Every day | `finance.enter` | Enter expenses, claims, receipts and draft journals; import bank statements | `finance.view` |
+| Books | `finance.post` | Post entries to the books | `finance.enter` |
+| Month-end | `finance.close` | Close and reopen months | `finance.post` |
+| Month-end › Tax | `finance.tax` | Tax settings and returns | `finance.view` |
+| People › Payroll, Staff & suppliers | `finance.payroll` | Salaries, advances and staff details (CNICs) | `finance.view` |
+
+`finance.payroll` is new in ATELIQ: in Koko anyone with finance access sees payroll. Salaries are sensitive enough
+that a brand should be able to give the books to an accountant without the payroll.
+
+### Reports
+
+Reports have no permission of their own. Each report group shows when the role can see its area:
+
+| Report group | Shown with |
+|---|---|
+| Sales, Payments, Customers | `sales.money` |
+| Orders and production | `orders.view` |
+| Finance | `finance.view` |
+| Resellers | `resellers.money` |
+| Inventory | `inventory.view` or `finance.view` |
+
+### Settings and Help (foot of the menu)
+
+| Menu item | Permission | Allows | Needs |
+|---|---|---|---|
+| Courier accounts, Studio details, other brand settings | `settings.manage` | Courier keys, business details, receipt and label text | |
+| Users, Roles | owners only | Never on a role: whoever manages logins could make themselves an owner | |
+| Billing and plan (ATELIQ) | owners only | The brand's subscription | |
+| Help | everyone signed in | Each person sees the help for what their role can do | |
+
+`settings.manage` is new in ATELIQ (Koko keeps all settings with owners). It lets a brand's manager fix a courier key
+without being an owner.
+
+## 3. Built-in roles
+
+Every new brand starts with these. The brand can edit all of them except Owner and Reseller, and can create its own.
+Built-in roles can't be deleted.
+
+| Role | Fixed? | Starts with |
+|---|---|---|
+| Owner | Fixed: everything | Everything, including users, roles, billing and owner-only actions (section 5) |
+| Manager | Editable | Every day, Customers & products, Delivery, Resellers (all), `sales.money`, reports for those |
+| Studio staff | Editable | Orders (view, create, edit), status board, messages, customers (view, edit), catalogue (view), inventory (view, edit), delivery (view, book), resellers (view) |
+| Finance Manager | Editable | Finance (all, including payroll) and the Finance reports; nothing else |
+| Marketing | Editable | `marketing.view` only (lands on Marketing › Overview) |
+| Reseller | Fixed | Its own store's pages only: stock, handovers, statements, help (scoped to one reseller, see section 5) |
+
+Matrix of the built-in roles by menu (V = see, E = see and change, blank = hidden):
+
+| Menu | Manager | Studio staff | Finance Manager | Marketing |
+|---|---|---|---|---|
+| Dashboard (with money) | E (yes) | V (no) | | |
+| Orders | E + delete | E | | |
+| Status board, Messages | E | E | | |
+| Customers | E + merge | E | | |
+| Catalogue, Price list | E | V | | |
+| Inventory | E | E | | |
+| Delivery bookings | E | E | | |
+| Delivery money | V | | | |
+| Resellers | E + money + manage | V | | |
+| Marketing | | | | V |
+| Finance | | | E (all) | |
+| Reports | Sales, Orders, Payments, Customers, Resellers, Inventory | Orders, Inventory | Finance, Inventory | |
+| Settings | | | | |
+
+## 4. How it behaves
+
+- **Menu.** A menu item shows only with its "see" permission; a section with nothing left is hidden. The command
+  palette and phone tabs use the same list.
+- **Pages.** Opening a page without permission (typed URL, old link) sends the person to their own landing page.
+- **Server.** Every API route names the permission it needs and refuses (403) without it. Money fields are left out
+  of responses for roles without the money permission, not just hidden on screen.
+- **Landing page.** After sign-in a person goes to the first area their role can open, in this order: Dashboard,
+  Finance (Financial statements), Marketing, Inventory, Customers, Catalogue. A reseller login goes to its store. A
+  role that can open nothing lands on a "Nothing to open yet: ask the owner" page.
+- **Changes apply at once.** Permissions are read with the login on every request (not stored in the session), so
+  ticking or unticking takes effect on the person's next click.
+- **Role names** are unique per brand, case-insensitive. The internal key is made from the name once and never
+  changes, so renaming a role keeps its logins.
+- **Sidebar** shows the person's role name under their name.
+
+## 5. Rules that protect the brand
+
+- There is always at least one active owner: the last owner can't be disabled, demoted or deleted.
+- Nobody can disable or delete their own login.
+- Users and roles are managed by owners only, and `*` (everything) can't be ticked on any role.
+- Owner-only actions stay with the Owner role whatever a role is given, in Koko: reconciling a bank statement with a
+  difference, reopening a reconciled statement, closing a month with open items, keeping a customer's advance, and
+  switching tax on or off. ATELIQ can turn these into a grantable `finance.override` later; keep them owner-only for v1.
+- **Reseller logins** are scoped in the queries to their own reseller (`users.reseller_id`): another reseller's id
+  in a URL is swapped for theirs, and their responses never carry the brand's internal notes or studio stock. That
+  scoping is code, which is why the Reseller role is fixed and a brand can't build its own reseller-like role.
+- Every change is audited: `role.create`, `role.update`, `role.delete`, `user.create`, `user.update`,
+  `user.delete`, with who did it and what was sent (never passwords).
+
+## 6. Deleting a login
+
+Orders, payments, stock moves, bookings and journal entries record who made them, and posted journals can't change.
+So deleting a login does not remove its row:
+
+- It can't sign in again and is signed out of every device.
+- It leaves the Users list for good; it can't be switched back on.
+- Its username is freed (renamed internally to `username~deleted<id>`), so a new login can reuse it.
+- Its email, phone and password are cleared; its name stays, so history still reads "created by Ayesha".
+- A role whose only logins are deleted ones can be deleted (those rows are moved to a built-in role).
+
+The confirm dialog says this and points to **Disable** for a pause that can be undone.
+
+## 7. Data model
+
+```sql
+CREATE TABLE roles (
+  tenant_id    INTEGER NOT NULL REFERENCES tenants(id),
+  key          TEXT NOT NULL,                  -- made from the name once; what users.role holds
+  name         TEXT NOT NULL,
+  description  TEXT,
+  permissions  TEXT[] NOT NULL DEFAULT '{}',   -- '*' only on the owner role
+  is_system    BOOLEAN NOT NULL DEFAULT false, -- built in: can't be deleted
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, key)
+);
+CREATE UNIQUE INDEX roles_name_key ON roles (tenant_id, lower(name));
+
+ALTER TABLE users ADD COLUMN deleted_at TIMESTAMPTZ;
+ALTER TABLE users ADD CONSTRAINT users_role_fkey FOREIGN KEY (tenant_id, role) REFERENCES roles (tenant_id, key);
+```
+
+With one database per brand (ATELIQ's current hosting model), `tenant_id` can be left out, as in Koko. The
+permission catalogue (the tables in section 2: key, label, menu section, needs) lives in code, not the database, so
+a new screen ships with its permission; the role editor reads it from the API.
+
+## 8. API
+
+| Method | Path | Permission | Does |
+|---|---|---|---|
+| GET | `/roles` | owner | Roles (with active login counts) and the permission catalogue grouped by menu |
+| POST | `/roles` | owner | Create: name, description, permissions; adds what they need, drops anything not grantable |
+| PATCH | `/roles/:key` | owner | Rename or change ticks; refused on fixed roles |
+| DELETE | `/roles/:key` | owner | Refused on built-in roles and roles still in use |
+| GET | `/users` | owner | Logins (deleted ones left out), each with role key, role name and permissions |
+| POST | `/users` | owner | Create a login; the role must exist |
+| PATCH | `/users/:id` | owner | Edit, change role, disable, unlock, set password |
+| DELETE | `/users/:id` | owner | Delete a login (section 6) |
+| GET | `/auth/me` | signed in | The login with its role name and permissions, used to build the menu |
+
+Errors are plain sentences the screen shows as they are, e.g. "2 logins have this role: give them another role
+first", "Marketing is a fixed role: its access can't be changed".
+
+## 9. Screens
+
+**Users › Users tab**: name, username, role, contact, last login, status; Add user; per row Unlock, Disable/Enable,
+Edit. The edit window has the role picker (with the role's description under it) and Delete user.
+
+**Users › Roles tab**: one line per role with its name, description, a summary of what it can open ("Marketing (1) ·
+Inventory (1)") and active login count; fixed roles show a lock. New role opens the editor:
+
+- Name and "What it's for".
+- One block per menu section, with All / None, and a checkbox per permission in plain words.
+- A note that users, roles and billing stay with owners.
+- Fixed roles open read-only.
+
+**Marketing › Meta settings**: the "Who can see Marketing" line points to Users › Roles.
+
+## 10. Build order
+
+| Step | Contents | Done when |
+|---|---|---|
+| R0 | Permission catalogue in code, renamed keys (section 11), every route and page checked by permission | No check anywhere by role name except owner-only actions and reseller scoping |
+| R1 | `roles` table, built-in roles seeded per brand, `users.role` points at it, permissions read with the login | Existing logins have exactly the access they had |
+| R2 | Users › Roles tab and editor; role picker on users | An owner creates "Marketing" and a login with it sees only Marketing |
+| R3 | Delete user (section 6) | Deleted login can't sign in, username reusable, history keeps the name |
+| R4 | New in ATELIQ: `finance.payroll`, `settings.manage`, `messages.send`, `delivery.book`, the Marketing built-in role | A Finance role without payroll can't open payroll pages or their API |
+
+Tests to keep: each built-in role's menu and API access; needs added on save; owner and reseller locked; last owner
+protected; self-delete refused; role edit applies to an open session; deleting a role in use refused.
+
+## 11. Koko key to ATELIQ key
+
+Koko's keys grew over time; ATELIQ can rename them once, in R0, while seeding.
+
+| Koko | ATELIQ |
+|---|---|
+| `orders:read` | `orders.view` (plus `dashboard.view`, `messages.view`, `delivery.view`) |
+| `orders:write` | `orders.create` + `orders.edit` (plus `messages.send`, `delivery.book`) |
+| `orders:delete` | `orders.delete` |
+| `dashboard:money` | `sales.money` + `delivery.money` |
+| `customers:read` / `write` / `merge` | `customers.view` / `edit` / `merge` |
+| `products:read` / `catalog:write` | `catalogue.view` / `catalogue.edit` |
+| `inventory:read` / `write` | `inventory.view` / `edit` |
+| `fc:read` / `fc:write` / `fc:money` | `resellers.view` / `resellers.record` / `resellers.money` |
+| `resellers:manage` | `resellers.manage` |
+| `marketing:read` / `marketing:settings` | `marketing.view` / `marketing.settings` |
+| `finance:read` / `write` / `post` / `close` / `tax` | `finance.view` / `enter` / `post` / `close` / `tax` (plus `finance.payroll`) |
+| `users:manage` | owner only (plus `settings.manage` for brand settings) |
+| `docs:read` | not a brand permission (ATELIQ's own documents) |
