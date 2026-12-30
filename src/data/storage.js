@@ -70,6 +70,11 @@ export const changePassword = (currentPassword, newPassword) =>
 export const getUsers       = () => api('/users')
 export const addUser        = (user) => api('/users', { method: 'POST', body: JSON.stringify(user) })
 export const updateUser     = (id, upd) => api(`/users/${id}`, { method: 'PATCH', body: JSON.stringify(upd) })
+export const deleteUser     = (id) => api(`/users/${id}`, { method: 'DELETE' })
+export const getRoles       = () => api('/roles')
+export const addRole        = (role) => api('/roles', { method: 'POST', body: JSON.stringify(role) })
+export const updateRole     = (key, upd) => api(`/roles/${encodeURIComponent(key)}`, { method: 'PATCH', body: JSON.stringify(upd) })
+export const deleteRole     = (key) => api(`/roles/${encodeURIComponent(key)}`, { method: 'DELETE' })
 // Resellers (menu + pages). Cached for the session; call refreshResellers() after changes.
 let resellersPromise
 export const getResellers = () => (resellersPromise ??= api('/resellers').catch((err) => { resellersPromise = null; throw err }))

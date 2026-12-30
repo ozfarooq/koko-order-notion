@@ -4,16 +4,17 @@ import { resetNavOpen } from '../app/nav'
 
 const AuthContext = createContext(null)
 
-// Mirrors lib/auth.js PERMISSIONS — the server enforces them; the UI only hides what can't be used
+// The user's role's permissions (Users › Roles): the server enforces them; the UI only hides what can't be used
 export const can = (user, permission) =>
   !!user && (user.permissions || []).some((p) => p === '*' || p === permission)
 
-// Where each role lands after logging in
+// Where a login lands: the first area its role can open ('/' = nothing, shown as "no access")
+const HOMES = [['orders:read', '/dashboard'], ['finance:read', '/finance/reports'], ['marketing:read', '/marketing'],
+  ['inventory:read', '/inventory'], ['customers:read', '/customers'], ['products:read', '/catalogue']]
 export const homeFor = (user) => {
   if (!user) return '/login'
   if (user.role === 'reseller') return `/resellers/${user.resellerId}`
-  if (user.role === 'finance') return '/finance/reports'
-  return user.permissions?.some((p) => p === '*' || p === 'orders:read') ? '/dashboard' : '/'
+  return HOMES.find(([p]) => can(user, p))?.[1] || '/'
 }
 
 export function AuthProvider({ children }) {

@@ -153,11 +153,13 @@ function sectionsFor({ can, resellers }) {
       ),
     },
     can('users:manage') && {
-      id: 'users', title: 'Users and logins', icon: Users, keywords: 'user login password unlock role staff reseller account',
+      id: 'users', title: 'Users and logins', icon: Users, keywords: 'user login password unlock delete remove role roles access permission staff reseller account',
       body: (
         <Steps items={[
           <>On <Go to="/users">Users</Go>, <b>Add user</b>, choose the role (and the store, for a reseller login), and set a password to share with them.</>,
+          <>Roles decide what a login can open. To give someone only part of the CRM (for example Marketing), open the <b>Roles</b> tab, <b>New role</b>, tick what it may see, then give that role to the user.</>,
           <>Forgotten password: edit the user and type a new one. Too many wrong passwords lock a login for 15 minutes; <b>Unlock</b> clears it straight away.</>,
+          <>Someone leaving: edit them and <b>Delete user</b>. They can't sign in again and the username is free to reuse; orders and changes they made keep their name. <b>Disable</b> is for a pause you may undo.</>,
           <>Everything anyone changes is recorded, so give each person their own login.</>,
         ]} />
       ),

@@ -105,7 +105,14 @@ function ResellerScope({ children }) {
 
 function Home() {
   const { user } = useAuth()
-  return <Navigate to={homeFor(user)} replace />
+  const to = homeFor(user)
+  if (to === '/') return (
+    <div className="mx-auto max-w-md p-8 text-center">
+      <p className="text-lg font-semibold text-ink">Nothing to open yet</p>
+      <p className="mt-1 text-sm text-muted">Your role doesn't include any screens. Ask the owner to add access in Users › Roles.</p>
+    </div>
+  )
+  return <Navigate to={to} replace />
 }
 
 // Old Fashion Collage links → the same page for the first reseller

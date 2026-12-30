@@ -10,7 +10,6 @@ import { PageHeader, SkeletonRows, Field } from '../../ui/kit'
 import { confirmDialog } from '../../ui/dialog'
 import { RefreshButton, when } from './shared'
 
-const ROLE_NAMES = { manager: 'Managers', staff: 'Studio staff', finance: 'Finance Manager' }
 
 export default function MarketingSettings() {
   const [d, setD] = useState(null)
@@ -237,8 +236,7 @@ function Options({ d, onChange }) {
         </div>
         <div>
           <p className="label">Who can see Marketing</p>
-          <p className="mb-1.5 text-xs text-faint">Owners always can; only owners change these settings</p>
-          <div className="space-y-1.5">{o.roles.map((r) => <div key={r}>{box(v.viewerRoles.includes(r), () => toggleIn('viewerRoles', r), ROLE_NAMES[r] || r)}</div>)}</div>
+          <p className="text-xs text-faint">Set per role in <Link to="/users?tab=roles" className="font-semibold text-accent hover:underline">Users › Roles</Link>: tick Marketing for the roles that should see it. Owners always can.</p>
         </div>
         <div className="space-y-2">
           <p className="label">More</p>
