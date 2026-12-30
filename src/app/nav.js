@@ -1,7 +1,7 @@
 import {
   LayoutDashboard, ClipboardList, Kanban, PlusCircle, Users, Store, FileText, Images, Contact, Shirt,
   Truck, ReceiptText, Settings, Building2, Boxes, HelpCircle, BookOpen, Settings2, BarChart3, Library, Receipt, ShoppingBasket, HandCoins, UserCog, Inbox, Banknote, Target, Cpu, Workflow, Palette, Database, Map, Landmark, Calculator, CalendarCheck, Scale,
-  ShoppingBag, Scissors, Wallet, MessageCircle, Tags, Megaphone,
+  ShoppingBag, Scissors, Wallet, MessageCircle, Tags, Megaphone, Package, Handshake, Coins, PieChart, LifeBuoy,
 } from 'lucide-react'
 
 // Screens switched on as each phase ships
@@ -59,11 +59,11 @@ export function buildNav({ can, user, resellers = [], messages = 0 }) {
     { to: '/catalogue/prices', label: 'Price list', icon: Tags, when: FEATURES.catalogue && can('products:read') },
     { to: '/inventory', label: 'Inventory', icon: Boxes, when: FEATURES.inventory && can('inventory:read') },
   ])
-  if (products.length) sections.push({ title: 'Customers & products', items: products })
+  if (products.length) sections.push({ title: 'Customers & products', icon: Package, items: products })
 
   // Getting parcels out and the cash back in
   if (can('orders:read')) {
-    sections.push({ title: 'Delivery', base: '/courier', items: keep([
+    sections.push({ title: 'Delivery', icon: Truck, base: '/courier', items: keep([
       { to: '/courier', label: 'Overview', icon: LayoutDashboard, end: true, when: can('dashboard:money') },
       { to: '/courier/bookings', label: 'Bookings', icon: Truck },
       { to: '/courier/payments', label: 'Courier payments', icon: Wallet, when: can('dashboard:money') },
@@ -72,7 +72,7 @@ export function buildNav({ can, user, resellers = [], messages = 0 }) {
 
   // One line per reseller (its pieces at the store as the count); its pages are tabs on the reseller's screens
   if (can('fc:read') && resellers.length) {
-    sections.push({ title: 'Resellers', base: '/resellers', items: keep([
+    sections.push({ title: 'Resellers', icon: Handshake, base: '/resellers', items: keep([
       ...resellers.map((r) => ({ to: `/resellers/${r.id}`, label: r.name, icon: Store, count: r.atStore })),
       ...resellers.flatMap((r) => resellerPages(r, { can }).slice(1).map((i) => ({ ...i, label: `${r.name} · ${i.label}`, hidden: true }))),
       { to: '/resellers/new', label: 'Add reseller', icon: Building2, when: can('resellers:manage') },
@@ -81,7 +81,7 @@ export function buildNav({ can, user, resellers = [], messages = 0 }) {
 
   // Marketing: the Meta (Facebook + Instagram) ad accounts, read-only
   if (can('marketing:read')) {
-    sections.push({ title: 'Marketing', base: '/marketing', items: keep([
+    sections.push({ title: 'Marketing', icon: Megaphone, base: '/marketing', items: keep([
       { to: '/marketing', label: 'Overview', icon: Megaphone, end: true },
       { to: '/marketing/campaigns', label: 'Campaigns', icon: Target },
       { to: '/marketing/settings', label: 'Meta settings', icon: Settings2, when: can('marketing:settings') },
@@ -90,7 +90,7 @@ export function buildNav({ can, user, resellers = [], messages = 0 }) {
 
   // Finance, under small headings so sixteen screens stay easy to scan
   if (FEATURES.finance && can('finance:read')) {
-    sections.push({ title: 'Finance', items: [
+    sections.push({ title: 'Finance', icon: Coins, items: [
       { to: '/finance', label: 'Overview', icon: LayoutDashboard, end: true, group: 'Every day' },
       { to: '/finance/inbox', label: 'Inbox', icon: Inbox, group: 'Every day' },
       { to: '/finance/sales', label: 'Sales & receipts', icon: Banknote, group: 'Every day' },
@@ -112,14 +112,14 @@ export function buildNav({ can, user, resellers = [], messages = 0 }) {
 
   // Reports: a group shows when this login may open its reports (the same permissions as lib/reports.js)
   const groups = REPORT_GROUPS.filter((g) => g.perms.some((p) => can(p)))
-  if (groups.length) sections.push({ title: 'Reports', base: '/reports', items: [
+  if (groups.length) sections.push({ title: 'Reports', icon: PieChart, base: '/reports', items: [
     { to: '/reports', label: 'All reports', icon: BarChart3, end: true },
     ...groups.map((g) => ({ to: `/reports/g/${g.slug}`, label: g.name, icon: g.icon })),
   ] })
 
   // At the foot of the menu: setting the business up, and help
   if (can('users:manage')) {
-    sections.push({ title: 'Settings', footer: true, items: [
+    sections.push({ title: 'Settings', icon: Settings, footer: true, items: [
       { to: '/users', label: 'Users', icon: Users },
       { to: '/couriers', label: 'Courier accounts', icon: Truck },
       { to: '/settings/studio', label: 'Studio details', icon: Store },
@@ -137,7 +137,7 @@ export function buildNav({ can, user, resellers = [], messages = 0 }) {
       { to: '/docs/implementation-plan', label: 'Implementation plan', icon: Map },
     ] : []),
   ])
-  if (help.length) sections.push({ title: 'Help & guides', footer: true, items: help })
+  if (help.length) sections.push({ title: 'Help & guides', icon: LifeBuoy, footer: true, items: help })
   return sections
 }
 

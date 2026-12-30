@@ -14,7 +14,6 @@ import { useTheme } from '../ui/theme'
 import { ease } from '../ui/motion'
 import { titleCase } from '../ui/text'
 
-const ROLE_LABELS = { owner: 'Owner', manager: 'Manager', staff: 'Staff', reseller: 'Reseller', finance: 'Finance Manager' }
 const COLLAPSE_KEY = 'koko-sidebar-collapsed'
 const readCollapsed = () => { try { return localStorage.getItem(COLLAPSE_KEY) === '1' } catch { return false } }
 
@@ -110,6 +109,7 @@ function NavSections({ sections, collapsed, pathname, filter = '', open, toggle 
         {collapsed ? <div className="mx-3 my-3 h-px bg-white/10" /> : (
           <button onClick={() => toggle(s.title)} aria-expanded={isOpen}
             className={`group flex w-full items-center gap-2 rounded-md px-3 pb-1 pt-4 text-left font-label text-[10px] font-semibold uppercase tracking-[0.22em] transition ${isOpen ? 'text-[#F4EFF2]' : 'text-[#8F8894] hover:text-[#F4EFF2]'}`}>
+            {s.icon && <s.icon size={14} strokeWidth={1.75} className="-ml-px flex-shrink-0" aria-hidden />}
             <span className="flex-1">{s.title}</span>
             {!isOpen && count > 0 && <span className="rounded-full bg-gold-400/90 px-1.5 py-px font-sans text-[10px] font-bold normal-case tracking-normal text-plum-950">{count}</span>}
             <ChevronDown size={13} className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} />
@@ -219,7 +219,7 @@ export default function Layout() {
       {!compact && (
         <div className="px-3 pb-2">
           <p className="truncate text-sm font-semibold text-[#F4EFF2]">{user?.name}</p>
-          <p className="font-label text-[10px] uppercase tracking-[0.2em] text-[#8F8894]">{ROLE_LABELS[user?.role]}</p>
+          <p className="font-label text-[10px] uppercase tracking-[0.2em] text-[#8F8894]">{user?.roleName}</p>
         </div>
       )}
       <button onClick={() => setChangingPassword(true)} title="Change password" className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-white/55 transition hover:bg-white/5 hover:text-white">
